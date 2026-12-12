@@ -279,8 +279,10 @@ function skyInit(){
   for(let i=0;i<4;i++){const x=rr(.1,.9)*W,y=rr(.1,.9)*H,r=m*rr(.25,.5),rg=g.createRadialGradient(x,y,0,x,y,r);rg.addColorStop(0,hexa(P.c,.25));rg.addColorStop(1,hexa(P.c,0));g.fillStyle=rg;g.fillRect(x-r,y-r,r*2,r*2)}
   for(let i=0;i<Math.round(W*H/2500);i++){g.fillStyle='rgba(255,255,255,'+rr(.1,.5).toFixed(2)+')';g.fillRect(R()*W,R()*H,1,1)}
   K.stars=[];for(let i=0;i<70;i++)K.stars.push({x:R()*W,y:R()*H,r:rr(1,2.4),ph:R()*7,sp:rr(.0008,.0025)});
-  K.cx=W*.6;K.cy=H*.52;K.orbits=[];
-  for(let i=0;i<4;i++)K.orbits.push({r:m*(.2+i*.1),a:R()*6.28,sp:rr(.00008,.00018)*(i%2?1:.8),pr:m*rr(.014,.03),col:P.pl[i],ring:R()<.45});
+  K.cx=W*(W>H?.55:.5);K.cy=H*.5;K.orbits=[];const fit=Math.min(1,(Math.min(K.cx,W-K.cx)*.97)/(m*(.16+6*.078)));
+  // seven rings: inner planets small and quick, outer ones slower; a few carry moons or rings
+  const NO=7;for(let i=0;i<NO;i++){const r=m*(.16+i*.078)*fit;
+    K.orbits.push({r,a:R()*6.283,sp:.00042/Math.pow(1+i,1.1)*rr(.85,1.15),pr:m*(i<2?rr(.010,.016):rr(.014,.032)),col:P.pl[i%P.pl.length],ring:i>2&&R()<.45,moon:i>1&&R()<.4,ma:R()*6.283})}
   K.shoot=[];K.con=null;K.nextCon=0;
 }
 function skyReset(){K.key=''}
@@ -306,7 +308,8 @@ function drawSky(t,lv){
   const planet=o=>{const x=K.cx+Math.cos(o.a)*o.r,y=K.cy+Math.sin(o.a)*o.r*.42,pr=o.pr*(L?1+lv.lo*.3:1);
     ctx.fillStyle=o.col;ctx.beginPath();ctx.arc(x,y,pr,0,6.283);ctx.fill();
     ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.arc(x+pr*.35,y+pr*.2,pr*.9,0,6.283);ctx.fill();
-    if(o.ring){ctx.save();ctx.translate(x,y);ctx.scale(1,.3);ctx.strokeStyle=P.gold;ctx.globalAlpha=.8;ctx.lineWidth=2/.3*.5;ctx.beginPath();ctx.arc(0,0,pr*1.8,0,6.283);ctx.stroke();ctx.restore();ctx.globalAlpha=1}};
+    if(o.ring){ctx.save();ctx.translate(x,y);ctx.scale(1,.3);ctx.strokeStyle=P.gold;ctx.globalAlpha=.8;ctx.lineWidth=2/.3*.5;ctx.beginPath();ctx.arc(0,0,pr*1.8,0,6.283);ctx.stroke();ctx.restore();ctx.globalAlpha=1}
+    if(o.moon){o.ma+=.0025*Math.min(100,t-LT)*EM();const mr=pr*2.2;ctx.fillStyle='#e9e4da';ctx.beginPath();ctx.arc(x+Math.cos(o.ma)*mr,y+Math.sin(o.ma)*mr*.45,Math.max(1.5,pr*.28),0,6.283);ctx.fill()}};
   K.orbits.forEach(o=>{if(Math.sin(o.a)<0)planet(o)});
   // the sun: a glowing ancestral medallion of dotted rings and triangles
   const sr=m*.085*(L?1+lv.lo*.25:1+Math.sin(t*.0008)*.03);
@@ -634,7 +637,7 @@ function tick(){
   if(S.gallery&&now-lastGal>15*60000){lastGal=now;setTheme(ORDER[(ORDER.indexOf(S.theme)+1)%ORDER.length])}
 }
 setInterval(tick,5000);
-setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v20 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
+setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v21 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
 
 function resize(){
   DPR=1;W=Math.round(innerWidth*DPR);H=Math.round(innerHeight*DPR);
