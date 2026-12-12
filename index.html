@@ -253,16 +253,24 @@ function drawJazz(t,lv){
 
 /* ---------- Listening (live levels only, nothing is stored) ---------- */
 const A={an:null,buf:null,ac:null,peak:[.2,.2,.2],avg:0},LV={lo:0,mid:0,hi:0,onset:false};
+let micErr='';
 async function startMic(){
+  micErr='';
   try{
-    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return false;
-    if(A.an){if(A.ac.state!=='running')await A.ac.resume();return A.ac.state==='running'}
+    if(!window.isSecureContext){micErr='page is not secure (needs https)';return false}
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){micErr='this browser has no microphone access';return false}
+    if(A.an){if(A.ac.state!=='running')await A.ac.resume();return true}
+    const st=await navigator.mediaDevices.getUserMedia({audio:true});
     const AC=window.AudioContext||window.webkitAudioContext;A.ac=new AC();
-    const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     const src=A.ac.createMediaStreamSource(st);A.an=A.ac.createAnalyser();A.an.fftSize=512;A.an.smoothingTimeConstant=.7;src.connect(A.an);
-    A.buf=new Uint8Array(A.an.frequencyBinCount);if(A.ac.state!=='running')await A.ac.resume();
+    A.buf=new Uint8Array(A.an.frequencyBinCount);
+    if(A.ac.state!=='running'){try{await A.ac.resume()}catch(e){}}
     return true;
-  }catch(e){return false}
+  }catch(e){
+    const n=e&&e.name||'';
+    micErr=n==='NotAllowedError'?'microphone permission is blocked':n==='NotFoundError'?'no microphone found':n==='NotReadableError'?'microphone is busy in another app':(n+' '+(e&&e.message||'')).trim();
+    return false;
+  }
 }
 function readLevels(){
   LV.onset=false;
@@ -298,7 +306,7 @@ function showCard(){
 
 /* ---------- UI ---------- */
 const panel=$('panel');
-function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),4500)}
+function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),9000)}
 function ui(){
   const on={};on['theme='+S.theme]=1;on['beh='+S.beh]=1;['tod','dimNight','cards','gallery'].forEach(k=>{on[k+'='+(S[k]?1:0)]=1});
   const ls=document.querySelectorAll('[data-v]');for(let i=0;i<ls.length;i++){const a=ls[i];if(on[a.getAttribute('data-v')])a.classList.add('cur');else a.classList.remove('cur')}
@@ -312,7 +320,7 @@ function setTheme(id){
 }
 async function listen(){
   const ok=await startMic();
-  if(ok)S.beh='listen';else{S.beh='drift';toast('Listening isn’t available here, so it’s drifting instead.')}
+  if(ok)S.beh='listen';else{S.beh='drift';toast('Can’t listen: '+micErr+'. Drifting instead.');D.err='mic: '+micErr}
   save();ui();
 }
 cv.addEventListener('click',()=>{panel.classList.add('on');$('hint').style.opacity=0});
@@ -331,7 +339,7 @@ function tick(){
   if(S.gallery&&now-lastGal>15*60000){lastGal=now;setTheme(S.theme==='quilt'?'jazz':'quilt')}
 }
 setInterval(tick,5000);
-setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v7 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
+setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v8 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
 
 function resize(){
   DPR=1;W=Math.round(innerWidth*DPR);H=Math.round(innerHeight*DPR);
