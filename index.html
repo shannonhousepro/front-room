@@ -27,7 +27,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hi
 </head>
 <body>
 <style>
-#c{position:fixed;top:0;left:0;width:100%;height:100%;display:block;transition:opacity .8s}
+#c{position:fixed;top:0;left:0;width:100%;height:100%;display:block;transition:opacity .5s}
 #dim{position:fixed;top:0;left:0;right:0;bottom:0;background:#000;opacity:0;pointer-events:none;transition:opacity 4s}
 #card{position:fixed;left:calc(24px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));max-width:min(440px,70vw);padding:18px 22px;background:rgba(18,13,10,.84);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-radius:14px;opacity:0;transform:translateY(10px);transition:opacity 1.6s,transform 1.6s;pointer-events:none}
 #card.on{opacity:1;transform:none}
@@ -89,6 +89,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   <div class="row"><div>Dim late at night<small>11 pm to 6 am</small></div><button class="tg" role="switch" data-k="dimNight" type="button" aria-label="Dim late at night"></button></div>
   <div class="row"><div>Story cards<small>A short note on the history now and then</small></div><button class="tg" role="switch" data-k="cards" type="button" aria-label="Story cards"></button></div>
   <div class="row"><div>Gallery mode<small>Switch themes every 15 minutes</small></div><button class="tg" role="switch" data-k="gallery" type="button" aria-label="Gallery mode"></button></div>
+  <p id="diag" style="margin:18px 0 0;font-size:13px;color:var(--dim);line-height:1.4"></p>
   <div class="btns"><button class="btn" id="fs" type="button">Full screen</button><button class="btn pri" id="done" type="button">Done</button></div>
 </aside>
 
@@ -115,14 +116,16 @@ const JP={
   dusk:{bg:'#3b1f2b',c:['#f4a259','#bc4b51','#8cb369','#f4e285','#5b8e7d']},
   night:{bg:'#0b0f1e',c:['#3d5a80','#98c1d9','#e0fbfc','#ee6c4d','#c9a227']}};
 
-window.addEventListener('error',e=>{try{toast('Error: '+e.message)}catch(_){}});
+const D={ms:0,frames:0,tap:'none',err:''};function dbg(m){D.err=m;try{toast('Error: '+m)}catch(_){}}
+window.addEventListener('error',e=>dbg(e.message));
 /* ---------- Living Quilt ---------- */
 const Q={cells:[],cols:0,rows:6,next:0,lastOn:0};
 function poly(g,pts,col){g.fillStyle=col;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.fill()}
 function rect(g,x0,y0,x1,y1,col,j){const J=()=>rr(-j,j);poly(g,[[x0+J(),y0+J()],[x1+J(),y0+J()],[x1+J(),y1+J()],[x0+J(),y1+J()]],col)}
-function makePatch(w,h,pal){
-  const c=document.createElement('canvas');c.width=Math.max(4,Math.round(w));c.height=Math.max(4,Math.round(h));
-  const g=c.getContext('2d'),m=Math.min(w,h),j=m*.025;
+function makePatch(w,h,pal,c){
+  const cw0=Math.max(4,Math.round(w)),ch0=Math.max(4,Math.round(h));
+  if(!c||c.width!==cw0||c.height!==ch0){c=document.createElement('canvas');c.width=cw0;c.height=ch0}
+  const g=c.getContext('2d');g.setLineDash([]);g.clearRect(0,0,cw0,ch0),m=Math.min(w,h),j=m*.025;
   let last='';const col=()=>{let k;do{k=pick(pal)}while(k===last);last=k;return k};
   g.fillStyle=col();g.fillRect(0,0,w,h);
   const t=ri(5);
@@ -143,23 +146,23 @@ function makePatch(w,h,pal){
     rect(g,a-s/2,-j,a+s/2,h+j,col(),j*.4);rect(g,-j,b-s/2,w+j,b+s/2,col(),j*.4);
     if(R()<.6)rect(g,a-s,b-s,a+s,b+s,col(),j*.4);
   }
-  const n=Math.round(w*h/180); // cloth grain
+  const n=Math.round(w*h/400); // cloth grain
   for(let i=0;i<n;i++){g.fillStyle=R()<.5?'rgba(255,255,255,.045)':'rgba(0,0,0,.06)';g.fillRect(R()*w,R()*h,rr(2,7),1)}
   const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,'rgba(255,240,220,.08)');gr.addColorStop(1,'rgba(0,0,0,.18)');g.fillStyle=gr;g.fillRect(0,0,w,h);
   g.setLineDash([m*.035,m*.03]);g.lineWidth=Math.max(1,m*.008);g.strokeStyle='rgba(245,232,210,.42)';const k=m*.045;g.strokeRect(k,k,w-k*2,h-k*2);
   return c;
 }
 function quiltLayout(){
-  Q.cols=Math.max(3,Math.round(Q.rows*W/H));const occ=[],C=Q.cols;Q.cells=[];
+  if(!(W>0&&H>0))return;Q.cols=Math.min(16,Math.max(3,Math.round(Q.rows*W/H)));const occ=[],C=Q.cols;Q.cells=[];
   for(let y=0;y<Q.rows;y++)for(let x=0;x<C;x++){
     if(occ[y*C+x])continue;let sw=1,sh=1;const r=R(),free=x+1<C&&!occ[y*C+x+1];
     if(r<.12&&free&&y+1<Q.rows){sw=2;sh=2}else if(r<.28&&free)sw=2;else if(r<.4&&y+1<Q.rows)sh=2;
     for(let a=0;a<sw;a++)for(let b=0;b<sh;b++)occ[(y+b)*C+x+a]=1;
-    Q.cells.push({x,y,sw,sh,c:null,old:null,t0:0,dir:0});
+    Q.cells.push({x,y,sw,sh,c:null,old:null,spare:null,t0:0,dir:0});
   }
   const pal=QP[per()];Q.cells.forEach(k=>{k.c=makePatch(k.sw*W/C,k.sh*H/Q.rows,pal)});
 }
-function resew(t){const k=pick(Q.cells);if(k.old)return;k.old=k.c;k.c=makePatch(k.sw*W/Q.cols,k.sh*H/Q.rows,QP[per()]);k.t0=t;k.dir=ri(4)}
+function resew(t){const k=pick(Q.cells);if(!k||k.old)return;const f=makePatch(k.sw*W/Q.cols,k.sh*H/Q.rows,QP[per()],k.spare);k.spare=null;k.old=k.c;k.c=f;k.t0=t;k.dir=ri(4)}
 function drawQuilt(t,lv){
   ctx.fillStyle='#17110d';ctx.fillRect(0,0,W,H);
   const cw=W/Q.cols,ch=H/Q.rows,gap=2.5*DPR,L=S.beh==='listen';
@@ -177,7 +180,7 @@ function drawQuilt(t,lv){
       ctx.clip();ctx.drawImage(k.c,-dw/2,-dh/2,dw,dh);ctx.restore();
       if(p<1){ctx.strokeStyle='rgba(250,240,220,.9)';ctx.lineWidth=1.6*DPR;ctx.setLineDash([6*DPR,5*DPR]);ctx.beginPath();
         if(d<2){const x=d===0?-dw/2+dw*e:dw/2-dw*e;ctx.moveTo(x,-dh/2);ctx.lineTo(x,dh/2)}else{const y=d===2?-dh/2+dh*e:dh/2-dh*e;ctx.moveTo(-dw/2,y);ctx.lineTo(dw/2,y)}
-        ctx.stroke();ctx.setLineDash([])}else k.old=null;
+        ctx.stroke();ctx.setLineDash([])}else{k.spare=k.old;k.old=null}
     }else ctx.drawImage(k.c,-dw/2,-dh/2,dw,dh);
     ctx.restore();
   });
@@ -188,12 +191,13 @@ function drawQuilt(t,lv){
 /* ---------- Jazz Canvas ---------- */
 const J={sh:[],q:[],n:-1,t0:0,lastOn:0,grain:null};
 const bpm=()=>({dawn:80,day:96,dusk:88,night:66})[per()];
+function jazzReset(){J.sh=[];J.q=[];J.n=-1;J.t0=0;const t=performance.now();for(let i=0;i<5;i++)spawn(t-i*900)}
 function jazzInit(){
-  J.sh=[];J.q=[];J.n=-1;J.t0=0;
+  if(!(W>0&&H>0))return;
   const g0=document.createElement('canvas');g0.width=W;g0.height=H;const g=g0.getContext('2d');
-  const n=Math.round(W*H/500);for(let i=0;i<n;i++){g.fillStyle=R()<.5?'rgba(255,255,255,.05)':'rgba(0,0,0,.07)';g.fillRect(R()*W,R()*H,rr(1,3)*DPR,rr(1,3)*DPR)}
+  const n=Math.round(W*H/1500);for(let i=0;i<n;i++){g.fillStyle=R()<.5?'rgba(255,255,255,.05)':'rgba(0,0,0,.07)';g.fillRect(R()*W,R()*H,rr(1,3)*DPR,rr(1,3)*DPR)}
   const v=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.35)');g.fillStyle=v;g.fillRect(0,0,W,H);
-  J.grain=g0;const t=performance.now();for(let i=0;i<5;i++)spawn(t-i*900);
+  J.grain=g0;jazzReset();
 }
 function spawn(t,big,from){
   const P=JP[per()],m=Math.min(W,H);let s;
@@ -295,7 +299,7 @@ function ui(){
 }
 function setTheme(id){
   if(id===S.theme)return;cv.style.opacity=0;
-  setTimeout(()=>{S.theme=id;save();ui();if(id==='quilt')quiltLayout();else jazzInit();cv.style.opacity=1},800);
+  setTimeout(()=>{S.theme=id;save();if(id==='jazz')jazzReset();cv.style.opacity=1;try{ui()}catch(e){dbg('ui: '+e.message)}},500);
 }
 async function listen(){
   const ok=await startMic();
@@ -309,13 +313,13 @@ function act(b){
     try{if(!f)throw 0;const p=f.call(el);if(p&&p.catch)p.catch(()=>toast('Add it to your Home Screen for true full screen.'))}catch(e){toast('Add it to your Home Screen for true full screen.')}return}
   if(b.dataset.tid){document.querySelectorAll('[data-tid]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));setTheme(b.dataset.tid);return}
   if(b.dataset.beh){if(b.dataset.beh==='listen')listen();else{S.beh='drift';save();ui()}return}
-  if(b.dataset.k){const k=b.dataset.k;S[k]=!S[k];save();ui();if(k==='tod'){quiltLayout();jazzInit()}if(k==='cards'&&S.cards)showCard();tick()}
+  if(b.dataset.k){const k=b.dataset.k;S[k]=!S[k];save();ui();if(k==='cards'&&S.cards)showCard();tick()}
 }
 let lastTouch=0;
-function onTap(e){
+function onTap(e){{const bb=e.target&&e.target.closest?e.target.closest('button'):null;D.tap=(bb?(bb.dataset.k||bb.dataset.tid||bb.dataset.beh||bb.id):'?')+' ('+e.type+')'}
   const b=e.target&&e.target.closest?e.target.closest('button'):null;if(!b||!panel.contains(b))return;
   if(e.type==='touchend'){lastTouch=Date.now();e.preventDefault()}else if(Date.now()-lastTouch<700)return;
-  try{act(b)}catch(err){toast('Error: '+err.message)}
+  try{act(b)}catch(err){dbg(err.message)}
 }
 panel.addEventListener('touchend',onTap,{passive:false});
 panel.addEventListener('click',onTap);
@@ -333,17 +337,19 @@ function tick(){
   if(S.gallery&&now-lastGal>15*60000){lastGal=now;setTheme(S.theme==='quilt'?'jazz':'quilt')}
 }
 setInterval(tick,5000);
+setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v3 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
 
 function resize(){
-  DPR=Math.min(window.devicePixelRatio||1,1.5);W=Math.round(innerWidth*DPR);H=Math.round(innerHeight*DPR);
+  DPR=1;W=Math.round(innerWidth*DPR);H=Math.round(innerHeight*DPR);
   cv.width=W;cv.height=H;quiltLayout();jazzInit();
 }
 let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(resize,250)});
 let lastF=0;
 function loop(t){
   requestAnimationFrame(loop);
-  if(t-lastF<1000/(dimOn?20:30)-2)return;lastF=t;
-  const lv=readLevels();if(S.theme==='quilt')drawQuilt(t,lv);else drawJazz(t,lv);
+  if(t-lastF<1000/(dimOn?15:24)-2)return;const ft=performance.now();lastF=t;
+  try{const lv=readLevels();if(S.theme==='quilt')drawQuilt(t,lv);else drawJazz(t,lv)}catch(e){dbg('draw: '+e.message)}
+  const d=performance.now()-ft;D.ms=D.ms*.9+d*.1;D.frames++;
 }
 resize();ui();tick();
 if(S.beh==='listen')$('start').classList.add('on');
