@@ -271,7 +271,7 @@ const SKY={
   day:{a:'#0d1b3a',b:'#3a2a6b',c:'#4fb3a9',gold:'#f6c453',pl:['#7fd1c7','#f6c453','#e76f51','#c9b6ff']},
   dusk:{a:'#1a0f2e',b:'#5b2a5e',c:'#e76f51',gold:'#f2b84b',pl:['#e76f51','#f2b84b','#8ecae6','#d58fd1']},
   night:{a:'#04050d',b:'#141838',c:'#3d5a80',gold:'#d9b45a',pl:['#98c1d9','#d9b45a','#ee6c4d','#b8a1e3']}};
-const K={bg:null,key:'',stars:[],orbits:[],shoot:[],con:null,nextCon:0,cx:0,cy:0};
+const K={bg:null,key:'',stars:[],orbits:[],shoot:[],con:null,nextCon:0,cx:0,cy:0,pulses:[],nextPulse:0,lastPulse:0,ship:null,nextShip:0,comets:[],nextComet:0,align:null,nextAlign:0,flare:0};
 function skyInit(){
   const P=SKY[per()],m=Math.min(W,H);K.key=per()+W+'x'+H;
   K.bg=mkCanvas(W,H,K.bg);const g=K.bg.getContext('2d');
@@ -284,6 +284,7 @@ function skyInit(){
   const NO=7;for(let i=0;i<NO;i++){const r=m*(.16+i*.078)*fit;
     K.orbits.push({r,a:R()*6.283,sp:.00042/Math.pow(1+i,1.1)*rr(.85,1.15),pr:m*(i<2?rr(.010,.016):rr(.014,.032)),col:P.pl[i%P.pl.length],ring:i>2&&R()<.45,moon:i>1&&R()<.4,ma:R()*6.283})}
   K.shoot=[];K.con=null;K.nextCon=0;
+  const now=performance.now();K.pulses=[];K.nextPulse=now+1500;K.ship=null;K.nextShip=now+rr(15000,30000);K.comets=[];K.nextComet=now+rr(5000,12000);K.align=null;K.nextAlign=now+45000;K.flare=0;
 }
 function skyReset(){K.key=''}
 function drawSky(t,lv){
@@ -302,9 +303,32 @@ function drawSky(t,lv){
     if(age>life)K.con=null;else{ctx.strokeStyle=P.gold;ctx.globalAlpha=a*.55;ctx.lineWidth=1.2;ctx.beginPath();K.con.pts.forEach((j,i)=>{const s=K.stars[j];i?ctx.lineTo(s.x+1,s.y+1):ctx.moveTo(s.x+1,s.y+1)});ctx.stroke();ctx.globalAlpha=1}}
   // orbits (back halves), then the sun, then front halves, for depth
   const spin=em*(L?(.6+lv.mid*1.6):1);
-  K.orbits.forEach(o=>{o.a+=o.sp*dt*spin});
-  ctx.save();ctx.translate(K.cx,K.cy);ctx.scale(1,.42);ctx.strokeStyle=P.gold;ctx.lineWidth=1.2;ctx.globalAlpha=.18+(L?lv.mid*.3:0);
+  const maxR=K.orbits[K.orbits.length-1].r,sr0=m*.085,outer=K.orbits[K.orbits.length-1];
+  if(!K.align&&t>K.nextAlign){K.align={born:t,th:outer.a,st:K.orbits.map(o=>o.a),flared:false}}
+  if(K.align){const A2=K.align,age=t-A2.born;A2.th+=outer.sp*dt*spin;
+    if(age<4500){const p=age/4500,e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;   // planets drift into a line
+      K.orbits.forEach((o,i)=>{const st=A2.st[i]+o.sp*age*spin*.3,tg=A2.th+6.283*Math.round((st-A2.th)/6.283);o.a=st+(tg-st)*e})}
+    else if(age<7500){K.orbits.forEach(o=>{o.a=A2.th});if(!A2.flared){A2.flared=true;K.flare=1;K.pulses.push({born:t,big:true})}}
+    else{K.align=null;K.nextAlign=t+rr(150000,240000)/em}}
+  else K.orbits.forEach(o=>{o.a+=o.sp*dt*spin});
+  K.flare*=.985;
+  // comets on long stretched orbits: slow far out, whipping around the sun, tails pointing away from it
+  if(t>K.nextComet&&K.comets.length<2){const q=m*rr(.1,.22),e=.9,a=q/(1-e),rEnd=Math.hypot(W,H)*.65,cE=Math.max(-1,Math.min(1,(1-rEnd/a)/e)),Em=Math.acos(cE);
+    K.comets.push({born:t,a,e,w:R()*6.283,dir:R()<.5?1:-1,Mm:Em-e*Math.sin(Em),dur:rr(14000,20000)/Math.sqrt(em)});K.nextComet=t+rr(18000,32000)/em}
+  K.comets=K.comets.filter(c=>{const p=(t-c.born)/c.dur;if(p>1)return false;const M=-c.Mm+2*c.Mm*p;let E=M;for(let k=0;k<6;k++)E-=(E-c.e*Math.sin(E)-M)/(1-c.e*Math.cos(E));
+    const x0=c.a*(Math.cos(E)-c.e),y0=c.a*Math.sqrt(1-c.e*c.e)*Math.sin(E)*c.dir,X=x0*Math.cos(c.w)-y0*Math.sin(c.w),Y=(x0*Math.sin(c.w)+y0*Math.cos(c.w))*.6;
+    const hx=K.cx+X,hy=K.cy+Y,d=Math.hypot(X,Y)||1,Lt=m*(.04+.26*Math.max(0,1-d/(m*.9))),tx=hx+X/d*Lt,ty=hy+Y/d*Lt;
+    const tg=ctx.createLinearGradient(hx,hy,tx,ty);tg.addColorStop(0,'rgba(220,240,255,.75)');tg.addColorStop(1,'rgba(220,240,255,0)');
+    ctx.strokeStyle=tg;ctx.lineCap='round';ctx.lineWidth=9;ctx.globalAlpha=.35;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(tx,ty);ctx.stroke();ctx.lineWidth=3;ctx.globalAlpha=1;ctx.stroke();
+    const hg=ctx.createRadialGradient(hx,hy,0,hx,hy,8);hg.addColorStop(0,'#fff');hg.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=hg;ctx.beginPath();ctx.arc(hx,hy,8,0,6.283);ctx.fill();return true});
+  ctx.save();ctx.translate(K.cx,K.cy);ctx.scale(1,.42);ctx.strokeStyle=P.gold;ctx.lineWidth=1.2;ctx.globalAlpha=Math.min(.8,.18+(L?lv.mid*.3:0)+K.flare*.35);
   K.orbits.forEach(o=>{ctx.beginPath();ctx.arc(0,0,o.r,0,6.283);ctx.stroke()});ctx.restore();ctx.globalAlpha=1;
+  // pulses ripple out from the sun like sound through space
+  if(L){if(lv.onset&&t-K.lastPulse>280){K.pulses.push({born:t});K.lastPulse=t}}else if(t>K.nextPulse){K.pulses.push({born:t});K.nextPulse=t+rr(3500,5000)/em}
+  if(K.pulses.length>8)K.pulses.shift();
+  K.pulses=K.pulses.filter(pu=>{const life=pu.big?5200:4000,p=(t-pu.born)/life;if(p>1)return false;const e=1-Math.pow(1-p,2),r=sr0*1.2+(maxR*(pu.big?1.7:1.15)-sr0*1.2)*e;
+    ctx.save();ctx.translate(K.cx,K.cy);ctx.scale(1,.42);ctx.strokeStyle=P.gold;ctx.globalAlpha=(1-p)*(pu.big?.85:.45);ctx.lineWidth=((pu.big?6:3)*(1-p)+1)/.7;ctx.beginPath();ctx.arc(0,0,r,0,6.283);ctx.stroke();ctx.restore();return true});
+  ctx.globalAlpha=1;
   const planet=o=>{const x=K.cx+Math.cos(o.a)*o.r,y=K.cy+Math.sin(o.a)*o.r*.42,pr=o.pr*(L?1+lv.lo*.3:1);
     ctx.fillStyle=o.col;ctx.beginPath();ctx.arc(x,y,pr,0,6.283);ctx.fill();
     ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.arc(x+pr*.35,y+pr*.2,pr*.9,0,6.283);ctx.fill();
@@ -312,7 +336,7 @@ function drawSky(t,lv){
     if(o.moon){o.ma+=.0025*Math.min(100,t-LT)*EM();const mr=pr*2.2;ctx.fillStyle='#e9e4da';ctx.beginPath();ctx.arc(x+Math.cos(o.ma)*mr,y+Math.sin(o.ma)*mr*.45,Math.max(1.5,pr*.28),0,6.283);ctx.fill()}};
   K.orbits.forEach(o=>{if(Math.sin(o.a)<0)planet(o)});
   // the sun: a glowing ancestral medallion of dotted rings and triangles
-  const sr=m*.085*(L?1+lv.lo*.25:1+Math.sin(t*.0008)*.03);
+  const sr=m*.085*(L?1+lv.lo*.25:1+Math.sin(t*.0008)*.03)*(1+K.flare*.35);
   const rg=ctx.createRadialGradient(K.cx,K.cy,0,K.cx,K.cy,sr*2.6);rg.addColorStop(0,P.gold);rg.addColorStop(.35,hexa(P.gold,.6));rg.addColorStop(1,hexa(P.gold,0));
   ctx.fillStyle=rg;ctx.beginPath();ctx.arc(K.cx,K.cy,sr*2.6,0,6.283);ctx.fill();
   ctx.save();ctx.translate(K.cx,K.cy);ctx.rotate(t*.00006*em);ctx.fillStyle=P.a;
@@ -320,7 +344,25 @@ function drawSky(t,lv){
   ctx.rotate(-t*.00014*em);ctx.strokeStyle=P.gold;ctx.lineWidth=1.5;ctx.globalAlpha=.75;
   for(let i=0;i<12;i++){const a=i/12*6.283,r1=sr*1.35,r2=sr*1.7;ctx.beginPath();ctx.moveTo(Math.cos(a-.12)*r1,Math.sin(a-.12)*r1);ctx.lineTo(Math.cos(a)*r2,Math.sin(a)*r2);ctx.lineTo(Math.cos(a+.12)*r1,Math.sin(a+.12)*r1);ctx.stroke()}
   ctx.beginPath();ctx.arc(0,0,sr*2.05,0,6.283);ctx.setLineDash([3,7]);ctx.stroke();ctx.setLineDash([]);ctx.restore();ctx.globalAlpha=1;
+  if(K.flare>.03){ctx.save();ctx.translate(K.cx,K.cy);ctx.rotate(t*.0001);ctx.strokeStyle=P.gold;ctx.globalAlpha=K.flare*.6;ctx.lineWidth=2;  // the sun flares when the planets align
+    for(let i=0;i<24;i++){const a=i/24*6.283,r1=sr*2.1,r2=sr*(2.3+5*K.flare*(i%2?.6:1));ctx.beginPath();ctx.moveTo(Math.cos(a)*r1,Math.sin(a)*r1);ctx.lineTo(Math.cos(a)*r2,Math.sin(a)*r2);ctx.stroke()}
+    ctx.restore();ctx.globalAlpha=1}
   K.orbits.forEach(o=>{if(Math.sin(o.a)>=0)planet(o)});
+  // an Afrofuturist vessel glides across now and then: black hull, gold trim, kente-striped sails
+  if(!K.ship&&t>K.nextShip){const d=R()<.5?1:-1;K.ship={born:t,d,y:H*rr(.14,.32),dur:22000/Math.sqrt(em)};K.nextShip=t+rr(45000,90000)/em}
+  if(K.ship){const sh=K.ship,p=(t-sh.born)/sh.dur;if(p>1){K.ship=null}else{
+    const Ls=m*.12,x=sh.d>0?-Ls+(W+2*Ls)*p:W+Ls-(W+2*Ls)*p,y=sh.y+Math.sin(p*Math.PI)*H*.05+Math.sin(t*.002)*Ls*.04,KC=KEN.day;
+    ctx.save();ctx.translate(x,y);ctx.scale(sh.d,1);ctx.rotate(-Math.cos(p*Math.PI)*.05);
+    const gl=Ls*.22*(1+Math.sin(t*.02)*.12+(L?lv.lo*.6:0)),eg=ctx.createRadialGradient(-Ls*.5,0,0,-Ls*.5,0,gl);eg.addColorStop(0,'rgba(255,240,200,.95)');eg.addColorStop(.4,hexa(P.gold,.55));eg.addColorStop(1,hexa(P.gold,0));
+    ctx.fillStyle=eg;ctx.beginPath();ctx.arc(-Ls*.5,0,gl,0,6.283);ctx.fill();
+    const sail=(pts,flip)=>{ctx.save();ctx.beginPath();pts.forEach((q,k)=>k?ctx.lineTo(q[0]*Ls,q[1]*Ls):ctx.moveTo(q[0]*Ls,q[1]*Ls));ctx.closePath();ctx.clip();
+      const bands=[0,1,3,2,0,3,1];for(let k=0;k<bands.length;k++){ctx.fillStyle=KC[bands[k]];ctx.fillRect(-Ls*.4+k*Ls*.08,-Ls*.5,Ls*.08+1,Ls)}ctx.restore();
+      ctx.strokeStyle=P.gold;ctx.lineWidth=1.5;ctx.beginPath();pts.forEach((q,k)=>k?ctx.lineTo(q[0]*Ls,q[1]*Ls):ctx.moveTo(q[0]*Ls,q[1]*Ls));ctx.closePath();ctx.stroke()};
+    sail([[-.28,-.05],[.12,-.05],[-.34,-.36]]);sail([[-.24,.05],[.04,.05],[-.3,.22]]);
+    ctx.fillStyle='#0b0b0d';ctx.beginPath();ctx.moveTo(Ls*.5,0);ctx.quadraticCurveTo(Ls*.1,-Ls*.15,-Ls*.45,-Ls*.08);ctx.lineTo(-Ls*.5,0);ctx.lineTo(-Ls*.45,Ls*.08);ctx.quadraticCurveTo(Ls*.1,Ls*.15,Ls*.5,0);ctx.fill();
+    ctx.strokeStyle=P.gold;ctx.lineWidth=1.5;ctx.stroke();ctx.beginPath();ctx.moveTo(Ls*.42,0);ctx.lineTo(-Ls*.44,0);ctx.globalAlpha=.6;ctx.stroke();ctx.globalAlpha=1;
+    ctx.fillStyle=P.gold;for(let k=0;k<5;k++){ctx.beginPath();ctx.arc(Ls*(.25-k*.12),-Ls*.035,Ls*.012,0,6.283);ctx.fill()}
+    ctx.restore()}}
   // shooting stars
   if(R()<.0035*em||(L&&lv.onset&&R()<.5))K.shoot.push({x:rr(.1,.9)*W,y:rr(0,.4)*H,vx:rr(.4,.8)*(R()<.5?-1:1),vy:rr(.15,.35),born:t});
   K.shoot=K.shoot.filter(s=>{const age=t-s.born;if(age>1200)return false;const x=s.x+s.vx*age,y=s.y+s.vy*age,a=1-age/1200;
@@ -637,7 +679,7 @@ function tick(){
   if(S.gallery&&now-lastGal>15*60000){lastGal=now;setTheme(ORDER[(ORDER.indexOf(S.theme)+1)%ORDER.length])}
 }
 setInterval(tick,5000);
-setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v21 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
+setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v22 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
 
 function resize(){
   DPR=1;W=Math.round(innerWidth*DPR);H=Math.round(innerHeight*DPR);
