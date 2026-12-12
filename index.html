@@ -395,7 +395,9 @@ const ADK=[
   {n:'Sankofa',m:'Go back and get it: learning from the past'},
   {n:'Nkyinkyim',m:'Twisting: initiative and versatility'},
   {n:'Dwennimmen',m:'Ram’s horns: humility together with strength'}];
-const KT={rows:[],pool:[],n:0,sw:0,rh:0,off:0,key:'',strips:[],rowIdx:0,sym:null,nextSym:0,symIdx:0,pulse:0};
+const KT={rows:[],pool:[],n:0,sw:0,rh:0,key:'',strips:[],rowIdx:0,
+  wv:null,isBand:false,q:0,P:6,state:'weave',st:0,adv:0,warp:null,imp:[],
+  band:null,nextBand:0,symIdx:0,cap:null};
 function kenteRow(c){
   const P=KEN[per()],g=c.getContext('2d'),r=KT.rowIdx++;
   for(let j=0;j<KT.n;j++){const x=j*KT.sw,w=KT.sw,h=KT.rh,st=KT.strips[j];
@@ -414,15 +416,31 @@ function kenteRow(c){
   return c;
 }
 function kenteInit(){
-  const m=Math.min(W,H);KT.key=per()+W+'x'+H;KT.n=Math.max(5,Math.round(W/(m*.15)));KT.sw=W/KT.n;KT.rh=Math.round(KT.sw*.85);KT.off=0;KT.rowIdx=0;
+  const m=Math.min(W,H);KT.key=per()+W+'x'+H;KT.n=Math.max(5,Math.round(W/(m*.15)));KT.sw=W/KT.n;KT.rh=Math.round(KT.sw*.85);KT.rowIdx=0;
   KT.strips=[];for(let j=0;j<KT.n;j++){const c=[0,1,2,3,4].sort(()=>R()-.5);
     KT.strips.push({warp:[[c[0],.3],[c[1],.12],[c[2],.16],[c[1],.12],[c[0],.3]],c1:c[0],c2:c[3],c3:c[2]})}
-  KT.pool=KT.pool.concat(KT.rows);KT.rows=[];
+  KT.pool=KT.pool.concat(KT.rows);if(KT.wv)KT.pool.push(KT.wv);KT.rows=[];
   const need=Math.ceil(H/KT.rh)+2;
   for(let i=0;i<need;i++)KT.rows.push(kenteRow(mkCanvas(W,KT.rh,KT.pool.pop())));
-  KT.sym=null;KT.nextSym=performance.now()+6000;
+  // bare warp threads below the weaving line
+  const P=KEN[per()];KT.warp=mkCanvas(W,KT.rh*2,KT.warp);const g=KT.warp.getContext('2d');g.fillStyle='#120d0a';g.fillRect(0,0,W,KT.rh*2);
+  for(let j=0;j<KT.n;j++){const st=KT.strips[j];let x=j*KT.sw+2,k=0;while(x<(j+1)*KT.sw-2){const seg=st.warp[k%st.warp.length];g.fillStyle=P[seg[0]];g.globalAlpha=.75;for(let xx=x;xx<x+KT.sw*seg[1]&&xx<(j+1)*KT.sw-2;xx+=3)g.fillRect(xx,0,1,KT.rh*2);x+=KT.sw*seg[1];k++}}
+  g.globalAlpha=1;
+  KT.wv=kenteRow(mkCanvas(W,KT.rh,KT.pool.pop()));KT.isBand=false;KT.q=0;KT.state='weave';KT.adv=0;KT.imp=[];
+  KT.band=null;KT.cap=null;KT.nextBand=performance.now()+8000;
 }
 function kenteReset(){KT.key=''}
+function bandRow(c){ // plain cream cloth, ready for Adinkra stamps
+  const g=c.getContext('2d');g.fillStyle=per()==='night'?'#cbbd9f':'#e8dcc4';g.fillRect(0,0,W,KT.rh);
+  for(let y=0;y<KT.rh;y+=3){g.fillStyle=(y/3)%2?'rgba(255,255,255,.08)':'rgba(0,0,0,.05)';g.fillRect(0,y,W,1)}
+  g.fillStyle='rgba(0,0,0,.25)';g.fillRect(0,0,W,2);g.fillRect(0,KT.rh-2,W,2);
+  return c;
+}
+function stripDY(j,t){ // gentle sway, plus ripples rolling across the strips
+  let d=Math.sin(t*.0011+j*.8)*KT.rh*.03;
+  for(let i=0;i<KT.imp.length;i++){const im=KT.imp[i],age=t-im.born;d+=im.s*KT.rh*.12*Math.exp(-age/700)*Math.sin(j*.9-age*.012)}
+  return d;
+}
 function adinkra(g,i,s,col,lw){ // traditional Akan symbols drawn as simple line forms
   g.save();g.scale(s,s);g.strokeStyle=col;g.fillStyle=col;g.lineWidth=lw/s;g.lineCap='round';g.lineJoin='round';
   const heart=()=>{g.beginPath();g.moveTo(0,.85);g.bezierCurveTo(-1.25,0,-.85,-1,0,-.38);g.bezierCurveTo(.85,-1,1.25,0,0,.85)};
@@ -436,25 +454,64 @@ function adinkra(g,i,s,col,lw){ // traditional Akan symbols drawn as simple line
 }
 function drawKente(t,lv){
   if(KT.key!==per()+W+'x'+H)kenteInit();
-  const L=S.beh==='listen',m=Math.min(W,H),em=EM(),dt=Math.min(100,t-LT);
-  const speed=KT.rh/7000*em*(L?(.35+Math.max(lv.lo,lv.mid)*1.6):1);
-  KT.off+=speed*dt;if(L&&lv.onset)KT.pulse=1;KT.pulse*=.9;
-  while(KT.off>=KT.rh){KT.off-=KT.rh;const top=KT.rows.shift();KT.rows.push(kenteRow(top))}
-  for(let i=0;i<KT.rows.length;i++)ctx.drawImage(KT.rows[i],0,Math.round(i*KT.rh-KT.off));
-  if(KT.pulse>.02){ctx.fillStyle='rgba(255,230,160,'+(KT.pulse*.12).toFixed(3)+')';ctx.fillRect(0,0,W,H)}
-  // an Adinkra symbol rises into view now and then, with its name and meaning
-  if(!KT.sym&&t>KT.nextSym){KT.sym={i:KT.symIdx++%ADK.length,born:t};KT.nextSym=t+rr(20000,30000)/em}
-  if(KT.sym){const age=t-KT.sym.born,life=11000;if(age>life)KT.sym=null;else{
-    const a=Math.min(1,age/1200)*Math.min(1,(life-age)/1200),R0=m*.2*(L?1+lv.lo*.08:1),cx=W/2,cy=H*.44,col=KEN[per()][0];
-    ctx.globalAlpha=a*.88;ctx.fillStyle='#0d0a08';ctx.beginPath();ctx.arc(cx,cy,R0,0,6.283);ctx.fill();
-    ctx.globalAlpha=a;ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,R0*.94,0,6.283);ctx.stroke();
-    ctx.save();ctx.translate(cx,cy-R0*.06);adinkra(ctx,KT.sym.i,R0*.48,col,Math.max(3,m*.012));ctx.restore();
-    const s=ADK[KT.sym.i],fs=Math.round(m*.032);ctx.font='800 '+fs+'px Archivo, -apple-system, sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
-    const tw=Math.max(ctx.measureText(s.n).width,(ctx.font='400 '+Math.round(fs*.62)+'px Archivo, -apple-system, sans-serif',ctx.measureText(s.m).width))+fs*1.4;
-    ctx.fillStyle='rgba(13,10,8,.88)';ctx.fillRect(cx-tw/2,cy+R0+fs*.5,tw,fs*2.4);
-    ctx.fillStyle=col;ctx.font='800 '+fs+'px Archivo, -apple-system, sans-serif';ctx.fillText(s.n,cx,cy+R0+fs*.75);
-    ctx.fillStyle='#f3eadb';ctx.font='400 '+Math.round(fs*.62)+'px Archivo, -apple-system, sans-serif';ctx.fillText(s.m,cx,cy+R0+fs*1.95);
-    ctx.globalAlpha=1}}
+  const L=S.beh==='listen',m=Math.min(W,H),em=EM(),dt=Math.min(100,t-LT),rh=KT.rh,sw=KT.sw,n=KT.n,PP=KT.P;
+  KT.imp=KT.imp.filter(im=>t-im.born<3000);
+  if(L&&lv.onset)KT.imp.push({born:t,s:.5+lv.lo*.6});
+  // loom state: weave passes, beat the row in, advance the cloth
+  if(KT.state==='weave'){
+    const rate=PP/(9000/em)*(L?(.35+Math.max(lv.lo,lv.mid)*1.6):1);KT.q+=rate*dt;if(L&&lv.onset)KT.q+=.35;
+    if(KT.q>=PP){KT.q=PP;KT.state='beat';KT.st=t}
+  }else if(KT.state==='beat'){
+    if(t-KT.st>240){KT.rows.push(KT.wv);KT.imp.push({born:t,s:.22});
+      if(KT.isBand){KT.band={c:KT.wv,sym:KT.symIdx++%ADK.length,xs:[],next:0,anim:null,nextAt:0}; const k=Math.max(3,Math.min(6,Math.floor(W/(rh*1.6))));for(let i=0;i<k;i++)KT.band.xs.push((i+.5)*W/k)}
+      KT.isBand=!KT.band&&t>KT.nextBand;
+      KT.wv=KT.isBand?bandRow(mkCanvas(W,rh,KT.pool.pop())):kenteRow(mkCanvas(W,rh,KT.pool.pop()));
+      KT.q=0;KT.state='adv';KT.st=t}
+  }else if(t-KT.st>650)KT.state='weave';
+  const a=KT.state==='adv'?Math.min(1,(t-KT.st)/650):1,ea=a<.5?2*a*a:1-Math.pow(-2*a+2,2)/2;
+  // the most recent finished row sits just above the weaving line
+  const nr=KT.rows.length,LB=H-rh*.7,lastBottom=KT.state==='adv'?LB+rh-rh*ea:LB;
+  while(KT.rows.length&&lastBottom-rh*KT.rows.length+rh<-rh*.3){const c=KT.rows.shift();if(KT.band&&c===KT.band.c){KT.band=null;KT.cap=null;KT.nextBand=t+rr(16000,26000)/em}KT.pool.push(c)}
+  const rowsN=KT.rows.length,dys=[];for(let j=0;j<n;j++)dys.push(stripDY(j,t));
+  const pr=KT.q/PP,wovenH=rh*Math.floor(KT.q)/PP,passH=rh/PP,pass=Math.floor(KT.q),frac=KT.q-pass,dir=pass%2===0;
+  for(let j=0;j<n;j++){const sx=j*sw,dy=dys[j];
+    for(let k=0;k<rowsN;k++){const y=lastBottom-rh*(rowsN-k)+dy;if(y>H||y+rh<0)continue;ctx.drawImage(KT.rows[k],sx,0,sw,rh,sx,y,sw,rh)}
+    // the row on the loom, revealed pass by pass, with bare warp below
+    const y0=lastBottom+dy;
+    if(KT.state==='weave'||KT.state==='beat'){
+      if(wovenH>0)ctx.drawImage(KT.wv,sx,0,sw,wovenH,sx,y0,sw,wovenH);
+      if(pass<PP){const a0=dir?0:W*(1-frac),a1=dir?W*frac:W,l=Math.max(sx,a0),r=Math.min(sx+sw,a1);
+        if(r>l)ctx.drawImage(KT.wv,l,wovenH,r-l,passH,l,y0+wovenH,r-l,passH)}
+      if(pass<PP){const l=dir?Math.max(sx,W*frac):sx,r=dir?sx+sw:Math.min(sx+sw,W*(1-frac));if(r>l)ctx.drawImage(KT.warp,l,0,r-l,passH,l,y0+wovenH,r-l,passH)}
+      const wy=y0+wovenH+(pass<PP?passH:0),wh=Math.max(1,Math.min(KT.warp.height,H-wy+2));if(wy<H)ctx.drawImage(KT.warp,sx,0,sw,wh,sx,wy,sw,wh);
+    }else ctx.drawImage(KT.warp,sx,0,sw,Math.max(1,Math.min(KT.warp.height,H-y0)),sx,y0,sw,Math.max(1,Math.min(KT.warp.height,H-y0)));
+  }
+  // beater bar and shuttle
+  if(KT.state!=='adv'){
+    const fell=lastBottom+wovenH+(KT.state==='beat'?0:0),press=KT.state==='beat'?Math.sin(Math.min(1,(t-KT.st)/240)*Math.PI)*rh*.12:0;
+    ctx.fillStyle='#6b4a2b';ctx.fillRect(0,fell+passH*1.2-press,W,Math.max(3,rh*.05));ctx.fillStyle='rgba(255,220,160,.35)';ctx.fillRect(0,fell+passH*1.2-press,W,1);
+    if(KT.state==='weave'&&pass<PP){const x=dir?W*frac:W*(1-frac),y=lastBottom+wovenH+passH/2+dys[Math.min(n-1,Math.max(0,Math.floor(x/sw)))],L2=Math.max(sw*.8,60),h2=Math.max(7,rh*.12),d=dir?1:-1;
+      ctx.fillStyle='#8a5a2b';ctx.beginPath();ctx.moveTo(x+d*L2*.5,y);ctx.quadraticCurveTo(x,y-h2,x-d*L2*.5,y);ctx.quadraticCurveTo(x,y+h2,x+d*L2*.5,y);ctx.fill();
+      ctx.fillStyle=KEN[per()][0];ctx.fillRect(x-L2*.12,y-h2*.3,L2*.24,h2*.6)}
+  }
+  // Adinkra stamping on the cream band once it has left the loom
+  const B=KT.band;
+  if(B){const k=KT.rows.indexOf(B.c);if(k>=0){const by=lastBottom-rh*(rowsN-k);
+    if(!B.anim&&B.next<B.xs.length&&t>B.nextAt&&(KT.state!=='adv')&&(!L||lv.onset||t-B.nextAt>900))B.anim={x:B.xs[B.next],born:t};
+    const sz=rh*.32,ink='#1a1410';
+    if(B.anim){const age=t-B.anim.born,p=Math.min(1,age/320),jx=Math.min(n-1,Math.floor(B.anim.x/sw)),sy=by+rh/2+dys[jx];
+      if(p<1){ctx.globalAlpha=p;ctx.save();ctx.translate(B.anim.x,sy);const sc=1+(1-p)*.7;adinkra(ctx,B.sym,sz*sc,ink,Math.max(2.5,rh*.035));ctx.restore();ctx.globalAlpha=1}
+      else{const g=B.c.getContext('2d'),rg=g.createRadialGradient(B.anim.x,rh/2,0,B.anim.x,rh/2,sz*1.5);rg.addColorStop(0,'rgba(26,20,16,.18)');rg.addColorStop(1,'rgba(26,20,16,0)');g.fillStyle=rg;g.fillRect(B.anim.x-sz*1.5,0,sz*3,rh);
+        g.save();g.translate(B.anim.x,rh/2);adinkra(g,B.sym,sz,ink,Math.max(2.5,rh*.035));g.restore();
+        KT.imp.push({born:t,s:.4});if(B.next===0)KT.cap={sym:B.sym,born:t};B.next++;B.anim=null;B.nextAt=t+rr(500,900)/Math.sqrt(em)}}
+    // caption with the symbol's name and meaning
+    if(KT.cap){const s=ADK[KT.cap.sym],age=t-KT.cap.born,fade=Math.min(1,age/600)*Math.min(1,Math.max(0,(by-H*.08)/(H*.15)));
+      if(fade>0){const fs=Math.round(m*.03);ctx.textAlign='center';ctx.textBaseline='top';ctx.font='800 '+fs+'px Archivo, -apple-system, sans-serif';const w1=ctx.measureText(s.n).width;
+        ctx.font='400 '+Math.round(fs*.62)+'px Archivo, -apple-system, sans-serif';const w2=ctx.measureText(s.m).width,tw=Math.max(w1,w2)+fs*1.4,cy=Math.max(8,by-fs*2.9);
+        ctx.globalAlpha=fade;ctx.fillStyle='rgba(13,10,8,.88)';ctx.fillRect(W/2-tw/2,cy,tw,fs*2.4);
+        ctx.fillStyle=KEN[per()][0];ctx.font='800 '+fs+'px Archivo, -apple-system, sans-serif';ctx.fillText(s.n,W/2,cy+fs*.25);
+        ctx.fillStyle='#f3eadb';ctx.font='400 '+Math.round(fs*.62)+'px Archivo, -apple-system, sans-serif';ctx.fillText(s.m,W/2,cy+fs*1.45);ctx.globalAlpha=1}}
+  }}
 }
 
 /* ---------- theme registry ---------- */
@@ -576,7 +633,7 @@ function tick(){
   if(S.gallery&&now-lastGal>15*60000){lastGal=now;setTheme(ORDER[(ORDER.indexOf(S.theme)+1)%ORDER.length])}
 }
 setInterval(tick,5000);
-setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v14 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
+setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v15 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
 
 function resize(){
   DPR=1;W=Math.round(innerWidth*DPR);H=Math.round(innerHeight*DPR);
