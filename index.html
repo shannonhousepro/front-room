@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Front Room</title>
+<meta name="claude:search" content="A living wall-art app for an old iPad: a full-screen generative canvas with two themes, an improvised patchwork quilt that sews itself and a jazz collage whose shapes swing and answer each other. A hidden settings drawer picks the theme and whether it drifts on its own or reacts to sound in the room. Like an ambient digital picture frame or a music visualizer.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Front Room">
+<meta name="theme-color" content="#120d0a">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet object in a living room; warm, unhurried, no chrome until asked.
+   IDEA: a framed piece of patchwork or a record-sleeve collage that is alive.
+   PICTURE: the canvas is the whole screen; controls live in a drawer that slides out.
+   COLOUR and TYPE: the art brings its own palettes; UI is walnut #120d0a, cream ink, brick accent; Archivo.
+   LAYOUT: full-bleed canvas, drawer on the right, story card bottom-left. */
+:root{--bg:#120d0a;--ink:#f3eadb;--dim:#b9ab96;--acc:#d2603a;--panel:rgba(22,16,12,.93)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;font:16px/1.5 Archivo,system-ui,-apple-system,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#c{position:fixed;top:0;left:0;width:100%;height:100%;display:block;transition:opacity .8s}
+#dim{position:fixed;top:0;left:0;right:0;bottom:0;background:#000;opacity:0;pointer-events:none;transition:opacity 4s}
+#card{position:fixed;left:calc(24px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));max-width:min(440px,70vw);padding:18px 22px;background:rgba(18,13,10,.84);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-radius:14px;opacity:0;transform:translateY(10px);transition:opacity 1.6s,transform 1.6s;pointer-events:none}
+#card.on{opacity:1;transform:none}
+#card b{display:block;font-size:13px;color:#e88a63;font-weight:600;margin-bottom:4px}
+#card p{margin:0;font-size:17px;line-height:1.45}
+#hint,#toast{position:fixed;left:50%;top:calc(20px + env(safe-area-inset-top));transform:translateX(-50%);padding:10px 18px;border-radius:999px;background:rgba(18,13,10,.82);font-size:14px;color:var(--dim);transition:opacity 1s;pointer-events:none;white-space:nowrap}
+#toast{opacity:0;color:var(--ink)}#toast.on{opacity:1}
+#ear{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:10px;height:10px;border-radius:50%;background:var(--acc);opacity:0;transition:opacity .6s;pointer-events:none}
+#start{position:fixed;top:0;left:0;right:0;bottom:0;display:none;align-items:center;justify-content:center;background:rgba(10,7,5,.55)}
+#start.on{display:flex}
+#start button{font:600 20px Archivo,system-ui,sans-serif;color:var(--bg);background:var(--ink);border:0;border-radius:999px;padding:18px 30px;min-height:44px}
+</style>
+<canvas id="c"></canvas>
+<div id="dim"></div>
+<div id="card"><b id="cardT"></b><p id="cardP"></p></div>
+<div id="hint">Tap anywhere for settings</div>
+<div id="toast"></div>
+<div id="ear"></div>
+<div id="start"><button id="startBtn" type="button">Tap to let it listen</button></div>
+
+<style>
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(380px,88vw);background:var(--panel);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding:calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) 24px;transform:translateX(105%);transition:transform .45s cubic-bezier(.2,.8,.2,1);overflow-y:auto;-webkit-overflow-scrolling:touch}
+#panel.on{transform:none}
+#panel h1{font-size:32px;line-height:1.05;margin:0 0 4px;font-weight:800}
+#panel .sub{color:var(--dim);font-size:14px;margin:0 0 20px}
+#panel h2{font-size:14px;font-weight:600;color:var(--dim);margin:22px 0 10px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{font:inherit;color:var(--ink);background:rgba(255,255,255,.06);border:2px solid transparent;border-radius:12px;padding:12px;text-align:left;min-height:44px;cursor:pointer}
+.opt[aria-pressed=true]{border-color:var(--acc);background:rgba(210,96,58,.14)}
+.opt strong{display:block;font-size:16px}
+.opt span{display:block;font-size:13px;color:var(--dim);line-height:1.35;margin-top:2px}
+.sw{display:flex;gap:3px;margin-bottom:8px}.sw i{flex:1;height:10px;border-radius:2px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-top:1px solid rgba(255,255,255,.08)}
+.row div{font-size:16px}.row small{display:block;color:var(--dim);font-size:13px}
+.tg{position:relative;flex:none;width:52px;height:32px;border-radius:999px;background:rgba(255,255,255,.18);border:0;cursor:pointer;padding:0}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:var(--ink);transition:transform .2s}
+.tg[aria-checked=true]{background:var(--acc)}.tg[aria-checked=true]::after{transform:translateX(20px)}
+.btns{display:flex;gap:10px;margin-top:22px}
+.btn{flex:1;font:600 15px Archivo,system-ui,sans-serif;color:var(--ink);background:rgba(255,255,255,.1);border:0;border-radius:12px;min-height:48px;cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+</style>
+<aside id="panel" aria-label="Settings">
+  <h1>Front Room</h1>
+  <p class="sub">Living art for the wall</p>
+  <h2>Theme</h2>
+  <div class="seg" id="themes">
+    <button class="opt" data-tid="quilt" type="button"><div class="sw" id="swQ"></div><strong>Living Quilt</strong><span>Patchwork that sews itself</span></button>
+    <button class="opt" data-tid="jazz" type="button"><div class="sw" id="swJ"></div><strong>Jazz Canvas</strong><span>Shapes that swing and answer</span></button>
+  </div>
+  <h2>Behavior</h2>
+  <div class="seg" id="behs">
+    <button class="opt" data-beh="drift" type="button"><strong>Drift</strong><span>Moves on its own, slow and calm</span></button>
+    <button class="opt" data-beh="listen" type="button"><strong>Listen</strong><span>Reacts to music and voices. Never records.</span></button>
+  </div>
+  <h2>Options</h2>
+  <div class="row"><div>Follow the time of day<small>Colors and tempo shift from dawn to night</small></div><button class="tg" role="switch" data-k="tod" type="button" aria-label="Follow the time of day"></button></div>
+  <div class="row"><div>Dim late at night<small>11 pm to 6 am</small></div><button class="tg" role="switch" data-k="dimNight" type="button" aria-label="Dim late at night"></button></div>
+  <div class="row"><div>Story cards<small>A short note on the history now and then</small></div><button class="tg" role="switch" data-k="cards" type="button" aria-label="Story cards"></button></div>
+  <div class="row"><div>Gallery mode<small>Switch themes every 15 minutes</small></div><button class="tg" role="switch" data-k="gallery" type="button" aria-label="Gallery mode"></button></div>
+  <div class="btns"><button class="btn" id="fs" type="button">Full screen</button><button class="btn pri" id="done" type="button">Done</button></div>
+</aside>
+
+<script>
+{
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const R=Math.random,rr=(a,b)=>a+R()*(b-a),ri=n=>Math.floor(R()*n),pick=a=>a[ri(a.length)];
+let W=0,H=0,DPR=1,dimOn=false;
+const S={theme:'quilt',beh:'drift',tod:true,dimNight:true,cards:true,gallery:false};
+try{Object.assign(S,JSON.parse(localStorage.getItem('frontroom')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('frontroom',JSON.stringify(S))}catch(e){}};
+const period=()=>{const h=new Date().getHours();return h>=5&&h<9?'dawn':h>=9&&h<17?'day':h>=17&&h<21?'dusk':'night'};
+const per=()=>S.tod?period():'day';
+
+/* Palettes: denim, brick, mustard, cream, corduroy browns */
+const QP={
+  dawn:['#2f4b7c','#d9c7a7','#b5452f','#e6a23c','#6b8fb3','#5a3d30','#efe3cc'],
+  day:['#1f3d6b','#c23b22','#f0c419','#e9e2d0','#2f6f8f','#7a4b8c','#8b3a3a'],
+  dusk:['#5a2a3a','#d0603a','#f2a65a','#2b3a55','#c9b79c','#8b3a3a','#3f5e5a'],
+  night:['#0f1b2d','#23395b','#5b6c8f','#a37b45','#3c2f4f','#cfc4b0','#6b2f2f']};
+const JP={
+  dawn:{bg:'#efe4cf',c:['#1b1b1b','#c8553d','#2d6a8f','#f28f3b','#588b8b']},
+  day:{bg:'#14213d',c:['#e63946','#f1c453','#f4f1de','#2a9d8f','#e76f51']},
+  dusk:{bg:'#3b1f2b',c:['#f4a259','#bc4b51','#8cb369','#f4e285','#5b8e7d']},
+  night:{bg:'#0b0f1e',c:['#3d5a80','#98c1d9','#e0fbfc','#ee6c4d','#c9a227']}};
+
+/* ---------- Living Quilt ---------- */
+const Q={cells:[],cols:0,rows:6,next:0,lastOn:0};
+function poly(g,pts,col){g.fillStyle=col;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.fill()}
+function rect(g,x0,y0,x1,y1,col,j){const J=()=>rr(-j,j);poly(g,[[x0+J(),y0+J()],[x1+J(),y0+J()],[x1+J(),y1+J()],[x0+J(),y1+J()]],col)}
+function makePatch(w,h,pal){
+  const c=document.createElement('canvas');c.width=Math.max(4,Math.round(w));c.height=Math.max(4,Math.round(h));
+  const g=c.getContext('2d'),m=Math.min(w,h),j=m*.025;
+  let last='';const col=()=>{let k;do{k=pick(pal)}while(k===last);last=k;return k};
+  g.fillStyle=col();g.fillRect(0,0,w,h);
+  const t=ri(5);
+  if(t===0){ // housetop: squares in squares
+    let x0=0,y0=0,x1=w,y1=h;
+    for(let i=0;i<7;i++){const s=m*rr(.06,.14);x0+=s*rr(.6,1.4);y0+=s*rr(.6,1.4);x1-=s*rr(.6,1.4);y1-=s*rr(.6,1.4);if(x1-x0<m*.08||y1-y0<m*.08)break;rect(g,x0,y0,x1,y1,col(),j)}
+  }else if(t===1){ // bars
+    const v=R()<.5,L=v?w:h;let p=0;
+    while(p<L){const q=Math.min(L,p+L*rr(.07,.28));v?rect(g,p,-j,q,h+j,col(),j*.6):rect(g,-j,p,w+j,q,col(),j*.6);p=q}
+  }else if(t===2){ // half-square triangles
+    const n=2+ri(2),cw=w/n,ch=h/n;
+    for(let a=0;a<n;a++)for(let b=0;b<n;b++){const x=a*cw,y=b*ch;g.fillStyle=col();g.fillRect(x,y,cw+1,ch+1);
+      R()<.5?poly(g,[[x,y],[x+cw,y+ch],[x,y+ch]],col()):poly(g,[[x+cw,y],[x+cw,y+ch],[x,y+ch]],col())}
+  }else if(t===3){ // bricks
+    let y=0;while(y<h){const y1=Math.min(h,y+h*rr(.14,.34));let x=0;while(x<w){const x1=Math.min(w,x+w*rr(.18,.5));rect(g,x,y,x1,y1,col(),j*.5);x=x1}y=y1}
+  }else{ // field with crossing strips
+    const a=w*rr(.2,.7),b=h*rr(.2,.7),s=m*rr(.08,.16);
+    rect(g,a-s/2,-j,a+s/2,h+j,col(),j*.4);rect(g,-j,b-s/2,w+j,b+s/2,col(),j*.4);
+    if(R()<.6)rect(g,a-s,b-s,a+s,b+s,col(),j*.4);
+  }
+  const n=Math.round(w*h/180); // cloth grain
+  for(let i=0;i<n;i++){g.fillStyle=R()<.5?'rgba(255,255,255,.045)':'rgba(0,0,0,.06)';g.fillRect(R()*w,R()*h,rr(2,7),1)}
+  const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,'rgba(255,240,220,.08)');gr.addColorStop(1,'rgba(0,0,0,.18)');g.fillStyle=gr;g.fillRect(0,0,w,h);
+  g.setLineDash([m*.035,m*.03]);g.lineWidth=Math.max(1,m*.008);g.strokeStyle='rgba(245,232,210,.42)';const k=m*.045;g.strokeRect(k,k,w-k*2,h-k*2);
+  return c;
+}
+function quiltLayout(){
+  Q.cols=Math.max(3,Math.round(Q.rows*W/H));const occ=[],C=Q.cols;Q.cells=[];
+  for(let y=0;y<Q.rows;y++)for(let x=0;x<C;x++){
+    if(occ[y*C+x])continue;let sw=1,sh=1;const r=R(),free=x+1<C&&!occ[y*C+x+1];
+    if(r<.12&&free&&y+1<Q.rows){sw=2;sh=2}else if(r<.28&&free)sw=2;else if(r<.4&&y+1<Q.rows)sh=2;
+    for(let a=0;a<sw;a++)for(let b=0;b<sh;b++)occ[(y+b)*C+x+a]=1;
+    Q.cells.push({x,y,sw,sh,c:null,old:null,t0:0,dir:0});
+  }
+  const pal=QP[per()];Q.cells.forEach(k=>{k.c=makePatch(k.sw*W/C,k.sh*H/Q.rows,pal)});
+}
+function resew(t){const k=pick(Q.cells);if(k.old)return;k.old=k.c;k.c=makePatch(k.sw*W/Q.cols,k.sh*H/Q.rows,QP[per()]);k.t0=t;k.dir=ri(4)}
+function drawQuilt(t,lv){
+  ctx.fillStyle='#17110d';ctx.fillRect(0,0,W,H);
+  const cw=W/Q.cols,ch=H/Q.rows,gap=2.5*DPR,L=S.beh==='listen';
+  Q.cells.forEach((k,i)=>{
+    const w=k.sw*cw,h=k.sh*ch,dw=w-gap,dh=h-gap;let rot,sc;
+    if(L){const b=(k.x+k.sw/2)/Q.cols,e=b<.33?lv.lo:b<.66?lv.mid:lv.hi;rot=Math.sin(t*.004+i*1.7)*e*.05;sc=1+e*.045}
+    else{rot=Math.sin(t*.0004+i*1.3)*.004;sc=1+Math.sin(t*.0006+i)*.004}
+    ctx.save();ctx.translate(k.x*cw+w/2,k.y*ch+h/2);ctx.rotate(rot);ctx.scale(sc,sc);
+    ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(-dw/2+2*DPR,-dh/2+3*DPR,dw,dh);
+    if(k.old){
+      const p=Math.min(1,(t-k.t0)/1800),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2,d=k.dir;
+      ctx.drawImage(k.old,-dw/2,-dh/2,dw,dh);
+      ctx.save();ctx.beginPath();
+      if(d===0)ctx.rect(-dw/2,-dh/2,dw*e,dh);else if(d===1)ctx.rect(dw/2-dw*e,-dh/2,dw*e,dh);else if(d===2)ctx.rect(-dw/2,-dh/2,dw,dh*e);else ctx.rect(-dw/2,dh/2-dh*e,dw,dh*e);
+      ctx.clip();ctx.drawImage(k.c,-dw/2,-dh/2,dw,dh);ctx.restore();
+      if(p<1){ctx.strokeStyle='rgba(250,240,220,.9)';ctx.lineWidth=1.6*DPR;ctx.setLineDash([6*DPR,5*DPR]);ctx.beginPath();
+        if(d<2){const x=d===0?-dw/2+dw*e:dw/2-dw*e;ctx.moveTo(x,-dh/2);ctx.lineTo(x,dh/2)}else{const y=d===2?-dh/2+dh*e:dh/2-dh*e;ctx.moveTo(-dw/2,y);ctx.lineTo(dw/2,y)}
+        ctx.stroke();ctx.setLineDash([])}else k.old=null;
+    }else ctx.drawImage(k.c,-dw/2,-dh/2,dw,dh);
+    ctx.restore();
+  });
+  if(t>Q.next){resew(t);Q.next=t+(L?3800:6500*(per()==='night'?1.6:1))*rr(.7,1.3)}
+  if(L&&lv.onset&&t-Q.lastOn>900){resew(t);Q.lastOn=t}
+}
+
+/* ---------- Jazz Canvas ---------- */
+const J={sh:[],q:[],n:-1,t0:0,lastOn:0,grain:null};
+const bpm=()=>({dawn:80,day:96,dusk:88,night:66})[per()];
+function jazzInit(){
+  J.sh=[];J.q=[];J.n=-1;J.t0=0;
+  const g0=document.createElement('canvas');g0.width=W;g0.height=H;const g=g0.getContext('2d');
+  const n=Math.round(W*H/500);for(let i=0;i<n;i++){g.fillStyle=R()<.5?'rgba(255,255,255,.05)':'rgba(0,0,0,.07)';g.fillRect(R()*W,R()*H,rr(1,3)*DPR,rr(1,3)*DPR)}
+  const v=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.35)');g.fillStyle=v;g.fillRect(0,0,W,H);
+  J.grain=g0;const t=performance.now();for(let i=0;i<5;i++)spawn(t-i*900);
+}
+function spawn(t,big,from){
+  const P=JP[per()],m=Math.min(W,H);let s;
+  if(from){const ci=P.c.indexOf(from.col);s={type:from.type,x:W-from.x+rr(-.05,.05)*W,y:from.y+rr(-.12,.12)*H,s:from.s*rr(.5,.75),rot:-from.rot,col:P.c[((ci<0?0:ci)+2)%P.c.length],col2:from.col}}
+  else s={type:pick(['disc','bar','arc','dots','half','ring']),x:rr(.1,.9)*W,y:rr(.12,.82)*H,s:m*rr(.07,.19)*(big||1),rot:rr(-.6,.6),col:pick(P.c),col2:pick(P.c)};
+  s.born=t;s.life=rr(5000,9000);s.seed=R()*100;
+  J.sh.push(s);if(J.sh.length>40)J.sh.shift();
+  if(!from)J.q.push({at:t+60000/bpm()*2/3,from:s}); // the answer lands on the swung off-beat
+}
+function drawShape(s,t,lv){
+  const age=t-s.born;if(age>s.life)return false;if(age<0)return true;
+  const L=S.beh==='listen',a=Math.min(1,age/600)*Math.min(1,(s.life-age)/1500),g0=Math.min(1,age/700);
+  let k=(1-Math.pow(1-g0,3))*(1+Math.sin(g0*Math.PI)*.12);
+  if(L){if(s.type==='disc'||s.type==='half'||s.type==='ring')k*=1+lv.lo*.35;else if(s.type==='bar')k*=1+lv.mid*.25}
+  else k*=1+Math.sin(t*.0015+s.seed)*.03;
+  const r=s.s*k;
+  ctx.save();ctx.globalAlpha=a;ctx.translate(s.x,s.y);ctx.rotate(s.rot+(L?Math.sin(t*.003+s.seed)*lv.mid*.15:Math.sin(t*.0003+s.seed)*.05));
+  for(let pass=0;pass<2;pass++){
+    const sh=pass===0;if(sh){ctx.save();ctx.translate(5*DPR,6*DPR)}
+    const C=sh?'rgba(0,0,0,.28)':s.col,C2=s.col2;ctx.fillStyle=C;ctx.strokeStyle=C;
+    if(s.type==='disc'){ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill();if(!sh){ctx.fillStyle=C2;ctx.beginPath();ctx.arc(r*.25,-r*.2,r*.32,0,7);ctx.fill()}}
+    else if(s.type==='ring'){ctx.lineWidth=r*.28;ctx.beginPath();ctx.arc(0,0,r*.8,0,7);ctx.stroke()}
+    else if(s.type==='half'){ctx.beginPath();ctx.arc(0,0,r,Math.PI,0);ctx.closePath();ctx.fill();if(!sh){ctx.fillStyle=C2;ctx.fillRect(-r,r*.06,r*2,r*.18)}}
+    else if(s.type==='bar'){const n=3+Math.floor(s.seed%3);for(let i=0;i<n;i++){const hh=r*(1.2+(s.seed*(i+3))%1.4),lift=L?lv.mid*r*.4*Math.abs(Math.sin(t*.01+i)):0;ctx.fillStyle=sh?C:(i%2?C2:C);ctx.fillRect(-r+i*r*.55,-hh/2-lift,r*.38,hh)}}
+    else if(s.type==='arc'){ctx.lineWidth=r*.22*(L?1+lv.mid*.5:1);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-r*1.6,r*.4);ctx.quadraticCurveTo(0,-r*1.4,r*1.6,r*.2);ctx.stroke()}
+    else{const jt=L?lv.hi*r*.15:0;for(let i=0;i<9;i++){const an=i*2.4+s.seed,d=r*(.3+i/9*.9);ctx.beginPath();ctx.arc(Math.cos(an)*d+rr(-jt,jt),Math.sin(an)*d+rr(-jt,jt),r*.11,0,7);ctx.fill()}}
+    if(sh)ctx.restore();
+  }
+  ctx.restore();return true;
+}
+function drawJazz(t,lv){
+  const P=JP[per()],L=S.beh==='listen',beat=60000/bpm();
+  ctx.fillStyle=P.bg;ctx.fillRect(0,0,W,H);ctx.drawImage(J.grain,0,0);
+  if(!J.t0)J.t0=t;const n=Math.floor((t-J.t0)/beat);
+  if(n!==J.n){J.n=n;if(!L&&R()<.45)spawn(t)}
+  if(L&&lv.onset&&t-J.lastOn>250){spawn(t,1+lv.lo*.6);J.lastOn=t}
+  J.q=J.q.filter(q=>{if(t>=q.at){spawn(t,1,q.from);return false}return true});
+  J.sh=J.sh.filter(s=>drawShape(s,t,lv));
+  const m=Math.min(W,H),sz=m*.02,gp=sz*.8,x0=(W-(8*sz+7*gp))/2,y0=H-m*.06,lit=Math.round(lv.lo*8);
+  for(let i=0;i<8;i++){ctx.globalAlpha=(L?i<lit:i===((n%8)+8)%8)?.95:.2;ctx.fillStyle=P.c[i%P.c.length];ctx.fillRect(x0+i*(sz+gp),y0,sz,sz)}
+  ctx.globalAlpha=1;
+}
+
+/* ---------- Listening (live levels only, nothing is stored) ---------- */
+const A={an:null,buf:null,ac:null,peak:[.2,.2,.2],avg:0},LV={lo:0,mid:0,hi:0,onset:false};
+async function startMic(){
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return false;
+    if(A.an){if(A.ac.state!=='running')await A.ac.resume();return A.ac.state==='running'}
+    const AC=window.AudioContext||window.webkitAudioContext;A.ac=new AC();
+    const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const src=A.ac.createMediaStreamSource(st);A.an=A.ac.createAnalyser();A.an.fftSize=512;A.an.smoothingTimeConstant=.7;src.connect(A.an);
+    A.buf=new Uint8Array(A.an.frequencyBinCount);if(A.ac.state!=='running')await A.ac.resume();
+    return true;
+  }catch(e){return false}
+}
+function readLevels(){
+  LV.onset=false;
+  if(!A.an||S.beh!=='listen'){LV.lo*=.9;LV.mid*=.9;LV.hi*=.9;return LV}
+  A.an.getByteFrequencyData(A.buf);const b=A.buf,band=(a,z)=>{let s=0;for(let i=a;i<z;i++)s+=b[i];return s/((z-a)*255)};
+  const raw=[band(1,4),band(4,26),band(26,120)];
+  ['lo','mid','hi'].forEach((k,i)=>{A.peak[i]=Math.max(raw[i],A.peak[i]*.997,.08);const v=Math.min(1,raw[i]/A.peak[i]);LV[k]+=(v-LV[k])*(v>LV[k]?.5:.12)});
+  const e=raw[0]*.6+raw[1]*.4;if(e>A.avg*1.35&&e>.06)LV.onset=true;A.avg=A.avg*.94+e*.06;
+  return LV;
+}
+
+/* ---------- Story cards ---------- */
+const CARDS={quilt:[
+  ['Gee’s Bend, Alabama','A small community wrapped on three sides by a bend in the Alabama River, where women have pieced quilts together for generations.'],
+  ['Made from what was on hand','Many of the best-known Gee’s Bend quilts were sewn from worn work clothes: faded denim, corduroy and cotton sacks.'],
+  ['Housetop','A classic pattern of squares nested inside squares. Quilters rarely kept it neat; improvising the lines was the point.'],
+  ['Into the museum','A 2002 exhibition in Houston brought the quilts national attention, and they have since hung in major museums across the country.'],
+  ['On a stamp','In 2006 the U.S. Postal Service issued a set of stamps featuring Gee’s Bend quilts.'],
+  ['This quilt','Every patch here is generated fresh in that improvised spirit. No two are alike, and none repeat.']],
+ jazz:[
+  ['Born in New Orleans','Jazz grew out of Black communities in New Orleans in the early 1900s, drawing on blues, ragtime, spirituals and brass bands.'],
+  ['Call and response','One voice calls, another answers. The pattern runs from West African music through work songs and the church to the bandstand. Watch the shapes do it.'],
+  ['Swing','Swing stretches the first of each pair of notes and clips the second. The answering shapes here land on that lilting off-beat.'],
+  ['Scat','Louis Armstrong’s 1926 recording of “Heebie Jeebies” helped make wordless scat singing famous.'],
+  ['A Love Supreme','John Coltrane recorded his four-part suite A Love Supreme in a single session in December 1964.'],
+  ['The Great Migration','As millions of Black Southerners moved north in the 20th century, jazz traveled with them to Chicago, Harlem, Detroit and beyond.']]};
+const ci={quilt:0,jazz:0};
+function showCard(){
+  if(!S.cards)return;const list=CARDS[S.theme],c=list[ci[S.theme]++%list.length];
+  $('cardT').textContent=c[0];$('cardP').textContent=c[1];$('card').classList.add('on');
+  setTimeout(()=>$('card').classList.remove('on'),22000);
+}
+
+/* ---------- UI ---------- */
+const panel=$('panel');
+function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),4500)}
+function ui(){
+  document.querySelectorAll('[data-tid]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tid===S.theme));
+  document.querySelectorAll('[data-beh]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.beh===S.beh));
+  document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-checked',!!S[b.dataset.k]));
+  $('ear').style.opacity=S.beh==='listen'&&A.an?.6:0;
+  $('swQ').innerHTML=QP.day.slice(0,5).map(c=>'<i style="background:'+c+'"></i>').join('');
+  $('swJ').innerHTML=JP.day.c.map(c=>'<i style="background:'+c+'"></i>').join('');
+}
+function setTheme(id){
+  if(id===S.theme)return;cv.style.opacity=0;
+  setTimeout(()=>{S.theme=id;save();ui();if(id==='quilt')quiltLayout();else jazzInit();cv.style.opacity=1},800);
+}
+async function listen(){
+  const ok=await startMic();
+  if(ok)S.beh='listen';else{S.beh='drift';toast('Listening isn’t available here, so it’s drifting instead.')}
+  save();ui();
+}
+cv.addEventListener('click',()=>{panel.classList.toggle('on');$('hint').style.opacity=0});
+$('done').addEventListener('click',()=>panel.classList.remove('on'));
+document.querySelectorAll('[data-tid]').forEach(b=>b.addEventListener('click',()=>{setTheme(b.dataset.tid);document.querySelectorAll('[data-tid]').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
+document.querySelectorAll('[data-beh]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.beh==='listen')listen();else{S.beh='drift';save();ui()}}));
+document.querySelectorAll('[data-k]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.k;S[k]=!S[k];save();ui();if(k==='tod'){quiltLayout();jazzInit()}if(k==='cards'&&S.cards)showCard();tick()}));
+$('fs').addEventListener('click',()=>{const el=document.documentElement,f=el.requestFullscreen||el.webkitRequestFullscreen;
+  try{if(!f)throw 0;const p=f.call(el);if(p&&p.catch)p.catch(()=>toast('Add it to your Home Screen for true full screen.'))}catch(e){toast('Add it to your Home Screen for true full screen.')}});
+$('startBtn').addEventListener('click',async e=>{e.stopPropagation();$('start').classList.remove('on');await listen()});
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'&&S.beh==='listen'&&A.ac){A.ac.resume().catch(()=>{});setTimeout(()=>{if(A.ac.state!=='running')$('start').classList.add('on')},800)}
+});
+
+/* ---------- clock: dimming, cards, gallery ---------- */
+let lastCard=performance.now()-6*60000,lastGal=performance.now();
+function tick(){
+  const h=new Date().getHours(),now=performance.now();
+  dimOn=S.dimNight&&(h>=23||h<6);$('dim').style.opacity=dimOn?.62:0;
+  if(now-lastCard>7*60000){lastCard=now;showCard()}
+  if(S.gallery&&now-lastGal>15*60000){lastGal=now;setTheme(S.theme==='quilt'?'jazz':'quilt')}
+}
+setInterval(tick,5000);
+
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,1.5);W=Math.round(innerWidth*DPR);H=Math.round(innerHeight*DPR);
+  cv.width=W;cv.height=H;quiltLayout();jazzInit();
+}
+let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(resize,250)});
+let lastF=0;
+function loop(t){
+  requestAnimationFrame(loop);
+  if(t-lastF<1000/(dimOn?20:30)-2)return;lastF=t;
+  const lv=readLevels();if(S.theme==='quilt')drawQuilt(t,lv);else drawJazz(t,lv);
+}
+resize();ui();tick();
+if(S.beh==='listen')$('start').classList.add('on');
+setTimeout(()=>{$('hint').style.opacity=0},6000);
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
