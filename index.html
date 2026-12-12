@@ -65,6 +65,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hi
 .pair{display:flex;flex:none;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.08)}
 .pair a{display:block;min-width:52px;padding:10px 0;text-align:center;font-size:14px;font-weight:600}
 .pair a.cur{background:var(--acc)}
+.pair.five{display:flex}.pair.five a{flex:1;min-width:0}
 .btn{display:block;margin-top:12px;text-align:center;font:600 16px Archivo,system-ui,sans-serif;border-radius:12px;padding:12px;min-height:44px}
 .btn.pri{background:var(--ink);color:var(--bg)!important}
 button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -82,6 +83,8 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
     <a class="opt" data-v="beh=drift" href="?beh=drift&amp;open=1"><strong>Drift</strong><span>Moves on its own</span></a>
     <a class="opt" data-v="beh=listen" href="?beh=listen&amp;open=1"><strong>Listen</strong><span>Reacts to sound. Never records.</span></a>
   </div>
+  <h2>Energy</h2>
+  <div class="pair five"><a data-v="energy=1" href="?energy=1&amp;open=1">Calm</a><a data-v="energy=2" href="?energy=2&amp;open=1">2</a><a data-v="energy=3" href="?energy=3&amp;open=1">3</a><a data-v="energy=4" href="?energy=4&amp;open=1">4</a><a data-v="energy=5" href="?energy=5&amp;open=1">Busy</a></div>
   <h2>Options</h2>
   <div class="row"><div>Follow the time of day</div><div class="pair"><a data-v="tod=1" href="?tod=1&amp;open=1">On</a><a data-v="tod=0" href="?tod=0&amp;open=1">Off</a></div></div>
   <div class="row"><div>Dim 11 pm to 6 am</div><div class="pair"><a data-v="dimNight=1" href="?dimNight=1&amp;open=1">On</a><a data-v="dimNight=0" href="?dimNight=0&amp;open=1">Off</a></div></div>
@@ -96,7 +99,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 const cv=document.getElementById('c'),ctx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const R=Math.random,rr=(a,b)=>a+R()*(b-a),ri=n=>Math.floor(R()*n),pick=a=>a[ri(a.length)];
 let W=0,H=0,DPR=1,dimOn=false;
-const S={theme:'quilt',beh:'drift',tod:true,dimNight:true,cards:true,gallery:false};
+const S={theme:'quilt',beh:'drift',tod:true,dimNight:true,cards:true,gallery:false,energy:3};
 try{Object.assign(S,JSON.parse(localStorage.getItem('frontroom')||'{}'))}catch(e){}
 let OPEN=false;
 try{const q=location.search.replace(/^\?/,'').split('&');let any=false;
@@ -104,12 +107,14 @@ try{const q=location.search.replace(/^\?/,'').split('&');let any=false;
     if(k==='theme'&&(v==='quilt'||v==='jazz')){S.theme=v;any=true}
     else if(k==='beh'&&(v==='drift'||v==='listen')){S.beh=v;any=true}
     else if(k==='tod'||k==='dimNight'||k==='cards'||k==='gallery'){S[k]=v==='1';any=true}
+    else if(k==='energy'&&/^[1-5]$/.test(v)){S.energy=+v;any=true}
     else if(k==='open')OPEN=true});
   if(any)localStorage.setItem('frontroom',JSON.stringify(S));
 }catch(e){}
 const save=()=>{try{localStorage.setItem('frontroom',JSON.stringify(S))}catch(e){}};
 const period=()=>{const h=new Date().getHours();return h>=5&&h<9?'dawn':h>=9&&h<17?'day':h>=17&&h<21?'dusk':'night'};
 const per=()=>S.tod?period():'day';
+const EM=()=>[.45,.7,1,1.35,1.75][Math.min(4,Math.max(0,(S.energy|0)-1))]; // energy multiplier
 
 /* Palettes: denim, brick, mustard, cream, corduroy browns */
 const QP={
@@ -194,8 +199,8 @@ function drawQuilt(t,lv){
     }else ctx.drawImage(k.c,-dw/2,-dh/2,dw,dh);
     ctx.restore();
   });
-  if(t>Q.next){resew(t);Q.next=t+(L?(lv.active?3200:4500):6500*(per()==='night'?1.6:1))*rr(.7,1.3)}
-  if(L&&lv.onset&&t-Q.lastOn>900){resew(t);Q.lastOn=t}
+  if(t>Q.next){resew(t);Q.next=t+(L?(lv.active?3200:4500):6500*(per()==='night'?1.6:1))*rr(.7,1.3)/EM()}
+  if(L&&lv.onset&&t-Q.lastOn>900/EM()){resew(t);Q.lastOn=t}
 }
 
 /* ---------- Jazz Canvas ---------- */
@@ -214,7 +219,7 @@ function spawn(t,big,from){
   if(from){const ci=P.c.indexOf(from.col);s={type:from.type,x:W-from.x+rr(-.05,.05)*W,y:from.y+rr(-.12,.12)*H,s:from.s*rr(.5,.75),rot:-from.rot,col:P.c[((ci<0?0:ci)+2)%P.c.length],col2:from.col}}
   else s={type:pick(['disc','bar','arc','dots','half','ring']),x:rr(.1,.9)*W,y:rr(.12,.82)*H,s:m*rr(.07,.19)*(big||1),rot:rr(-.6,.6),col:pick(P.c),col2:pick(P.c)};
   s.born=t;s.life=rr(5000,9000);s.seed=R()*100;
-  J.sh.push(s);if(J.sh.length>40)J.sh.shift();
+  J.sh.push(s);if(J.sh.length>Math.round(30*Math.min(EM(),1.4)))J.sh.shift();
   if(!from)J.q.push({at:t+60000/bpm()*2/3,from:s}); // the answer lands on the swung off-beat
 }
 function drawShape(s,t,lv){
@@ -242,8 +247,8 @@ function drawJazz(t,lv){
   const P=JP[per()],L=S.beh==='listen',beat=60000/bpm();
   ctx.fillStyle=P.bg;ctx.fillRect(0,0,W,H);if(J.grain&&J.grain.width)ctx.drawImage(J.grain,0,0);
   if(!J.t0)J.t0=t;const n=Math.floor((t-J.t0)/beat);
-  if(n!==J.n){J.n=n;if(!L){if(R()<.45)spawn(t)}else if(lv.active&&R()<.15+.4*Math.max(lv.lo,lv.mid))spawn(t,1+lv.lo*.4)}
-  if(L&&lv.onset&&t-J.lastOn>300){spawn(t,1+lv.lo*.6);J.lastOn=t}
+  if(n!==J.n){J.n=n;const m=EM();if(!L){if(R()<.45*m)spawn(t)}else if(lv.active&&R()<(.15+.4*Math.max(lv.lo,lv.mid))*m)spawn(t,1+lv.lo*.4)}
+  if(L&&lv.onset&&t-J.lastOn>300/EM()){spawn(t,1+lv.lo*.6);J.lastOn=t}
   J.q=J.q.filter(q=>{if(t>=q.at){spawn(t,1,q.from);return false}return true});
   J.sh=J.sh.filter(s=>drawShape(s,t,lv));
   const m=Math.min(W,H),sz=m*.02,gp=sz*.8,x0=(W-(8*sz+7*gp))/2,y0=H-m*.06,lit=Math.round(lv.lo*8);
@@ -315,7 +320,7 @@ function showCard(){
 const panel=$('panel');
 function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),9000)}
 function ui(){
-  const on={};on['theme='+S.theme]=1;on['beh='+S.beh]=1;['tod','dimNight','cards','gallery'].forEach(k=>{on[k+'='+(S[k]?1:0)]=1});
+  const on={};on['theme='+S.theme]=1;on['beh='+S.beh]=1;['tod','dimNight','cards','gallery'].forEach(k=>{on[k+'='+(S[k]?1:0)]=1});on['energy='+(S.energy||3)]=1;
   const ls=document.querySelectorAll('[data-v]');for(let i=0;i<ls.length;i++){const a=ls[i];if(on[a.getAttribute('data-v')])a.classList.add('cur');else a.classList.remove('cur')}
   $('ear').style.opacity=(S.beh==='listen'&&A.an)?'0.6':'0';
   $('swQ').innerHTML=QP.day.slice(0,5).map(c=>'<i style="background:'+c+'"></i>').join('');
@@ -346,7 +351,7 @@ function tick(){
   if(S.gallery&&now-lastGal>15*60000){lastGal=now;setTheme(S.theme==='quilt'?'jazz':'quilt')}
 }
 setInterval(tick,5000);
-setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v10 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
+setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v11 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
 
 function resize(){
   DPR=1;W=Math.round(innerWidth*DPR);H=Math.round(innerHeight*DPR);
