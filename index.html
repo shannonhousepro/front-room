@@ -38,7 +38,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hi
 #ear{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:10px;height:10px;border-radius:50%;background:var(--acc);opacity:0;transition:opacity .6s;pointer-events:none}
 #start{position:fixed;top:0;left:0;right:0;bottom:0;display:none;align-items:center;justify-content:center;background:rgba(10,7,5,.55)}
 #start.on{display:flex}
-#start button{font:600 20px Archivo,system-ui,sans-serif;color:var(--bg);background:var(--ink);border:0;border-radius:999px;padding:18px 30px;min-height:44px}
+#start .sb{font:600 20px Archivo,system-ui,sans-serif;color:var(--bg);background:var(--ink);border-radius:999px;padding:18px 30px;pointer-events:none}#start{cursor:pointer}
 </style>
 <canvas id="c"></canvas>
 <div id="dim"></div>
@@ -46,51 +46,48 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hi
 <div id="hint">Tap anywhere for settings</div>
 <div id="toast"></div>
 <div id="ear"></div>
-<div id="start"><button id="startBtn" type="button">Tap to let it listen</button></div>
+<div id="start"><span class="sb">Tap anywhere to let it listen</span></div>
 
 <style>
-#panel{position:fixed;top:0;right:0;bottom:0;z-index:20;width:380px;max-width:88vw;background:#1a130f;padding:calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) 24px;display:none;overflow-y:auto;box-shadow:-10px 0 40px rgba(0,0,0,.5)}
+#panel{position:fixed;top:0;right:0;bottom:0;z-index:20;width:380px;max-width:88vw;background:#1a130f;padding:calc(16px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) 16px 20px;display:none;box-shadow:-10px 0 40px rgba(0,0,0,.5)}
 #panel.on{display:block}
-#panel *{pointer-events:none}#panel button{pointer-events:auto;cursor:pointer;touch-action:manipulation}
-#panel h1{font-size:32px;line-height:1.05;margin:0 0 4px;font-weight:800}
-#panel .sub{color:var(--dim);font-size:14px;margin:0 0 20px}
-#panel h2{font-size:14px;font-weight:600;color:var(--dim);margin:22px 0 10px}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.opt{font:inherit;color:var(--ink);background:rgba(255,255,255,.06);border:2px solid transparent;border-radius:12px;padding:12px;text-align:left;min-height:44px;cursor:pointer}
-.opt[aria-pressed=true]{border-color:var(--acc);background:rgba(210,96,58,.14)}
-.opt strong{display:block;font-size:16px}
-.opt span{display:block;font-size:13px;color:var(--dim);line-height:1.35;margin-top:2px}
-.sw{display:flex;gap:3px;margin-bottom:8px}.sw i{flex:1;height:10px;border-radius:2px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-top:1px solid rgba(255,255,255,.08)}
-.row div{font-size:16px}.row small{display:block;color:var(--dim);font-size:13px}
-.tg{position:relative;flex:none;width:52px;height:32px;border-radius:999px;background:rgba(255,255,255,.18);border:0;cursor:pointer;padding:0}
-.tg::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:var(--ink);transition:transform .2s}
-.tg[aria-checked=true]{background:var(--acc)}.tg[aria-checked=true]::after{transform:translateX(20px)}
-.btns{display:flex;gap:10px;margin-top:22px}
-.btn{flex:1;font:600 15px Archivo,system-ui,sans-serif;color:var(--ink);background:rgba(255,255,255,.1);border:0;border-radius:12px;min-height:48px;cursor:pointer}
-.btn.pri{background:var(--ink);color:var(--bg)}
+#panel a{color:var(--ink);text-decoration:none;-webkit-touch-callout:none}
+#panel h1{font-size:28px;line-height:1.05;margin:0 0 2px;font-weight:800}
+#panel .sub{color:var(--dim);font-size:13px;margin:0 0 8px}
+#panel h2{font-size:13px;font-weight:600;color:var(--dim);margin:12px 0 6px}
+.seg{display:-webkit-box;display:flex;gap:8px}
+.opt{display:block;-webkit-box-flex:1;flex:1;background:rgba(255,255,255,.07);border:2px solid transparent;border-radius:12px;padding:9px 11px;min-height:44px}
+.opt.cur{border-color:var(--acc);background:rgba(210,96,58,.16)}
+.opt strong{display:block;font-size:15px}.opt span{display:block;font-size:12px;color:var(--dim);line-height:1.3}
+.sw{display:flex;gap:3px;margin-bottom:6px}.sw i{flex:1;height:8px;border-radius:2px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08);font-size:15px}
+.pair{display:flex;flex:none;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.08)}
+.pair a{display:block;min-width:52px;padding:10px 0;text-align:center;font-size:14px;font-weight:600}
+.pair a.cur{background:var(--acc)}
+.btn{display:block;margin-top:12px;text-align:center;font:600 16px Archivo,system-ui,sans-serif;border-radius:12px;padding:12px;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)!important}
 button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 </style>
 <aside id="panel" aria-label="Settings">
   <h1>Front Room</h1>
   <p class="sub">Living art for the wall</p>
   <h2>Theme</h2>
-  <div class="seg" id="themes">
-    <button class="opt" data-tid="quilt" type="button"><div class="sw" id="swQ"></div><strong>Living Quilt</strong><span>Patchwork that sews itself</span></button>
-    <button class="opt" data-tid="jazz" type="button"><div class="sw" id="swJ"></div><strong>Jazz Canvas</strong><span>Shapes that swing and answer</span></button>
+  <div class="seg">
+    <a class="opt" data-v="theme=quilt" href="?theme=quilt&amp;open=1"><div class="sw" id="swQ"></div><strong>Living Quilt</strong><span>Patchwork that sews itself</span></a>
+    <a class="opt" data-v="theme=jazz" href="?theme=jazz&amp;open=1"><div class="sw" id="swJ"></div><strong>Jazz Canvas</strong><span>Shapes that swing and answer</span></a>
   </div>
   <h2>Behavior</h2>
-  <div class="seg" id="behs">
-    <button class="opt" data-beh="drift" type="button"><strong>Drift</strong><span>Moves on its own, slow and calm</span></button>
-    <button class="opt" data-beh="listen" type="button"><strong>Listen</strong><span>Reacts to music and voices. Never records.</span></button>
+  <div class="seg">
+    <a class="opt" data-v="beh=drift" href="?beh=drift&amp;open=1"><strong>Drift</strong><span>Moves on its own</span></a>
+    <a class="opt" data-v="beh=listen" href="?beh=listen&amp;open=1"><strong>Listen</strong><span>Reacts to sound. Never records.</span></a>
   </div>
   <h2>Options</h2>
-  <div class="row"><div>Follow the time of day<small>Colors and tempo shift from dawn to night</small></div><button class="tg" role="switch" data-k="tod" type="button" aria-label="Follow the time of day"></button></div>
-  <div class="row"><div>Dim late at night<small>11 pm to 6 am</small></div><button class="tg" role="switch" data-k="dimNight" type="button" aria-label="Dim late at night"></button></div>
-  <div class="row"><div>Story cards<small>A short note on the history now and then</small></div><button class="tg" role="switch" data-k="cards" type="button" aria-label="Story cards"></button></div>
-  <div class="row"><div>Gallery mode<small>Switch themes every 15 minutes</small></div><button class="tg" role="switch" data-k="gallery" type="button" aria-label="Gallery mode"></button></div>
-  <p id="diag" style="margin:18px 0 0;font-size:13px;color:var(--dim);line-height:1.4"></p>
-  <div class="btns"><button class="btn" id="fs" type="button">Full screen</button><button class="btn pri" id="done" type="button">Done</button></div>
+  <div class="row"><div>Follow the time of day</div><div class="pair"><a data-v="tod=1" href="?tod=1&amp;open=1">On</a><a data-v="tod=0" href="?tod=0&amp;open=1">Off</a></div></div>
+  <div class="row"><div>Dim 11 pm to 6 am</div><div class="pair"><a data-v="dimNight=1" href="?dimNight=1&amp;open=1">On</a><a data-v="dimNight=0" href="?dimNight=0&amp;open=1">Off</a></div></div>
+  <div class="row"><div>Story cards</div><div class="pair"><a data-v="cards=1" href="?cards=1&amp;open=1">On</a><a data-v="cards=0" href="?cards=0&amp;open=1">Off</a></div></div>
+  <div class="row"><div>Gallery mode (15 min)</div><div class="pair"><a data-v="gallery=1" href="?gallery=1&amp;open=1">On</a><a data-v="gallery=0" href="?gallery=0&amp;open=1">Off</a></div></div>
+  <p id="diag" style="margin:12px 0 0;font-size:12px;color:var(--dim);line-height:1.4"></p>
+  <a class="btn pri" id="done" href="?done=1">Done</a>
 </aside>
 
 <script>
@@ -100,6 +97,15 @@ const R=Math.random,rr=(a,b)=>a+R()*(b-a),ri=n=>Math.floor(R()*n),pick=a=>a[ri(a
 let W=0,H=0,DPR=1,dimOn=false;
 const S={theme:'quilt',beh:'drift',tod:true,dimNight:true,cards:true,gallery:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem('frontroom')||'{}'))}catch(e){}
+let OPEN=false;
+try{const q=location.search.replace(/^\?/,'').split('&');let any=false;
+  q.forEach(kv=>{const p=kv.split('='),k=p[0],v=p[1];
+    if(k==='theme'&&(v==='quilt'||v==='jazz')){S.theme=v;any=true}
+    else if(k==='beh'&&(v==='drift'||v==='listen')){S.beh=v;any=true}
+    else if(k==='tod'||k==='dimNight'||k==='cards'||k==='gallery'){S[k]=v==='1';any=true}
+    else if(k==='open')OPEN=true});
+  if(any)localStorage.setItem('frontroom',JSON.stringify(S));
+}catch(e){}
 const save=()=>{try{localStorage.setItem('frontroom',JSON.stringify(S))}catch(e){}};
 const period=()=>{const h=new Date().getHours();return h>=5&&h<9?'dawn':h>=9&&h<17?'day':h>=17&&h<21?'dusk':'night'};
 const per=()=>S.tod?period():'day';
@@ -290,16 +296,15 @@ function showCard(){
 const panel=$('panel');
 function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),4500)}
 function ui(){
-  document.querySelectorAll('[data-tid]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tid===S.theme));
-  document.querySelectorAll('[data-beh]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.beh===S.beh));
-  document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-checked',!!S[b.dataset.k]));
+  const on={};on['theme='+S.theme]=1;on['beh='+S.beh]=1;['tod','dimNight','cards','gallery'].forEach(k=>{on[k+'='+(S[k]?1:0)]=1});
+  const ls=document.querySelectorAll('[data-v]');for(let i=0;i<ls.length;i++){const a=ls[i];if(on[a.getAttribute('data-v')])a.classList.add('cur');else a.classList.remove('cur')}
   $('ear').style.opacity=(S.beh==='listen'&&A.an)?'0.6':'0';
   $('swQ').innerHTML=QP.day.slice(0,5).map(c=>'<i style="background:'+c+'"></i>').join('');
   $('swJ').innerHTML=JP.day.c.map(c=>'<i style="background:'+c+'"></i>').join('');
 }
 function setTheme(id){
   if(id===S.theme)return;cv.style.opacity=0;
-  setTimeout(()=>{S.theme=id;save();if(id==='jazz')jazzReset();cv.style.opacity=1;try{ui()}catch(e){dbg('ui: '+e.message)}},500);
+  setTimeout(()=>{S.theme=id;save();if(id==='jazz')jazzReset();cv.style.opacity=1},500);
 }
 async function listen(){
   const ok=await startMic();
@@ -307,23 +312,8 @@ async function listen(){
   save();ui();
 }
 cv.addEventListener('click',()=>{panel.classList.add('on');$('hint').style.opacity=0});
-function act(b){
-  if(b.id==='done'){panel.classList.remove('on');return}
-  if(b.id==='fs'){const el=document.documentElement,f=el.requestFullscreen||el.webkitRequestFullscreen;
-    try{if(!f)throw 0;const p=f.call(el);if(p&&p.catch)p.catch(()=>toast('Add it to your Home Screen for true full screen.'))}catch(e){toast('Add it to your Home Screen for true full screen.')}return}
-  if(b.dataset.tid){document.querySelectorAll('[data-tid]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));setTheme(b.dataset.tid);return}
-  if(b.dataset.beh){if(b.dataset.beh==='listen')listen();else{S.beh='drift';save();ui()}return}
-  if(b.dataset.k){const k=b.dataset.k;S[k]=!S[k];save();ui();if(k==='cards'&&S.cards)showCard();tick()}
-}
-let lastTouch=0;
-function onTap(e){{const bb=e.target&&e.target.closest?e.target.closest('button'):null;D.tap=(bb?(bb.dataset.k||bb.dataset.tid||bb.dataset.beh||bb.id):'?')+' ('+e.type+')'}
-  const b=e.target&&e.target.closest?e.target.closest('button'):null;if(!b||!panel.contains(b))return;
-  if(e.type==='touchend'){lastTouch=Date.now();e.preventDefault()}else if(Date.now()-lastTouch<700)return;
-  try{act(b)}catch(err){dbg(err.message)}
-}
-panel.addEventListener('touchend',onTap,{passive:false});
-panel.addEventListener('click',onTap);
-$('startBtn').addEventListener('click',async e=>{e.stopPropagation();$('start').classList.remove('on');await listen()});
+['touchstart','click'].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;D.tap=(t&&t.tagName?t.tagName.toLowerCase()+(t.id?'#'+t.id:''):'?')+' '+ev},true));
+$('start').addEventListener('click',async()=>{$('start').classList.remove('on');await listen()});
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible'&&S.beh==='listen'&&A.ac){A.ac.resume().catch(()=>{});setTimeout(()=>{if(A.ac.state!=='running')$('start').classList.add('on')},800)}
 });
@@ -337,24 +327,27 @@ function tick(){
   if(S.gallery&&now-lastGal>15*60000){lastGal=now;setTheme(S.theme==='quilt'?'jazz':'quilt')}
 }
 setInterval(tick,5000);
-setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v3 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
+setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v4 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
 
 function resize(){
   DPR=1;W=Math.round(innerWidth*DPR);H=Math.round(innerHeight*DPR);
   cv.width=W;cv.height=H;quiltLayout();jazzInit();
 }
 let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(resize,250)});
-let lastF=0;
-function loop(t){
-  requestAnimationFrame(loop);
-  if(t-lastF<1000/(dimOn?15:24)-2)return;const ft=performance.now();lastF=t;
+function frame(){
+  const t=performance.now();
   try{const lv=readLevels();if(S.theme==='quilt')drawQuilt(t,lv);else drawJazz(t,lv)}catch(e){dbg('draw: '+e.message)}
-  const d=performance.now()-ft;D.ms=D.ms*.9+d*.1;D.frames++;
+  const d=performance.now()-t;D.ms=D.ms*.9+d*.1;D.frames++;
+  setTimeout(frame,Math.max(5,(dimOn?66:42)-d));
 }
-resize();ui();tick();
-if(S.beh==='listen')$('start').classList.add('on');
+try{resize()}catch(e){dbg('resize: '+e.message)}
+try{ui()}catch(e){dbg('ui: '+e.message)}
+tick();
+if(OPEN){panel.classList.add('on');$('hint').style.opacity=0}
+try{history.replaceState(null,'',location.pathname)}catch(e){}
+if(S.beh==='listen'&&!OPEN)$('start').classList.add('on');
 setTimeout(()=>{$('hint').style.opacity=0},6000);
-requestAnimationFrame(loop);
+frame();
 }
 </script>
 </body>
