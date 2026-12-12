@@ -430,10 +430,9 @@ function kenteInit(){
   KT.band=null;KT.cap=null;KT.nextBand=performance.now()+8000;
 }
 function kenteReset(){KT.key=''}
-function bandRow(c){ // plain cream cloth, ready for Adinkra stamps
-  const g=c.getContext('2d');g.fillStyle=per()==='night'?'#cbbd9f':'#e8dcc4';g.fillRect(0,0,W,KT.rh);
-  for(let y=0;y<KT.rh;y+=3){g.fillStyle=(y/3)%2?'rgba(255,255,255,.08)':'rgba(0,0,0,.05)';g.fillRect(0,y,W,1)}
-  g.fillStyle='rgba(0,0,0,.25)';g.fillRect(0,0,W,2);g.fillRect(0,KT.rh-2,W,2);
+function bandRow(c){ // a see-through black band over the weave, ready for Adinkra stamps
+  kenteRow(c);const g=c.getContext('2d');g.fillStyle='rgba(8,6,5,.68)';g.fillRect(0,0,W,KT.rh);
+  g.fillStyle='rgba(0,0,0,.5)';g.fillRect(0,0,W,2);g.fillRect(0,KT.rh-2,W,2);
   return c;
 }
 function stripDY(j,t){ // gentle sway, plus ripples rolling across the strips
@@ -445,9 +444,9 @@ function adinkra(g,i,s,col,lw){ // traditional Akan symbols drawn as simple line
   g.save();g.scale(s,s);g.strokeStyle=col;g.fillStyle=col;g.lineWidth=lw/s;g.lineCap='round';g.lineJoin='round';
   const heart=()=>{g.beginPath();g.moveTo(0,.85);g.bezierCurveTo(-1.25,0,-.85,-1,0,-.38);g.bezierCurveTo(.85,-1,1.25,0,0,.85)};
   const spiral=(cx,cy,dir,rot,sz)=>{g.beginPath();for(let a=0;a<=11;a+=.25){const r=sz*(1-a/12),ang=rot+dir*a;const px=cx+Math.cos(ang)*r,py=cy+Math.sin(ang)*r;a?g.lineTo(px,py):g.moveTo(px,py)}g.stroke()};
-  if(i===0){[1,.64].forEach(r=>{g.beginPath();g.arc(0,0,r,0,6.283);g.stroke()});g.beginPath();g.arc(0,0,.28,0,6.283);g.fill()}
-  else if(i===1){heart();g.fill()}
-  else if(i===2){heart();g.stroke();spiral(-.32,-.38,-1,0,.3);spiral(.32,-.38,1,Math.PI,.3);g.beginPath();g.moveTo(0,.45);g.lineTo(.12,.6);g.lineTo(0,.75);g.lineTo(-.12,.6);g.closePath();g.fill()}
+  if(i===0){[1,.64].forEach(r=>{g.beginPath();g.arc(0,0,r,0,6.283);g.stroke()});g.beginPath();g.arc(0,0,.28,0,6.283);g.fill();g.stroke()}
+  else if(i===1){heart();g.fill();g.stroke()}
+  else if(i===2){heart();g.stroke();spiral(-.32,-.38,-1,0,.3);spiral(.32,-.38,1,Math.PI,.3);g.beginPath();g.moveTo(0,.45);g.lineTo(.12,.6);g.lineTo(0,.75);g.lineTo(-.12,.6);g.closePath();g.fill();g.stroke()}
   else if(i===3){g.beginPath();const p=[[-.25,-1],[.25,-.6],[-.25,-.2],[.25,.2],[-.25,.6],[.25,1]];p.forEach((q,k)=>k?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.stroke();g.beginPath();p.forEach((q,k)=>k?g.lineTo(q[0]+.5,q[1]):g.moveTo(q[0]+.5,q[1]));g.stroke();g.beginPath();p.forEach((q,k)=>k?g.lineTo(q[0]-.5,q[1]):g.moveTo(q[0]-.5,q[1]));g.stroke()}
   else{spiral(-.45,-.45,1,0,.45);spiral(.45,-.45,-1,Math.PI,.45);spiral(-.45,.45,-1,0,.45);spiral(.45,.45,1,Math.PI,.45);g.beginPath();g.moveTo(-.45,0);g.lineTo(.45,0);g.moveTo(0,-.45);g.lineTo(0,.45);g.stroke()}
   g.restore();
@@ -498,11 +497,12 @@ function drawKente(t,lv){
   const B=KT.band;
   if(B){const k=KT.rows.indexOf(B.c);if(k>=0){const by=lastBottom-rh*(rowsN-k);
     if(!B.anim&&B.next<B.xs.length&&t>B.nextAt&&(KT.state!=='adv')&&(!L||lv.onset||t-B.nextAt>900))B.anim={x:B.xs[B.next],born:t};
-    const sz=rh*.32,ink='#1a1410';
+    const sz=rh*.32,INKS=['#e0392b','#2fae5a'],ink=INKS[B.next%2],lw=Math.max(2.5,rh*.035);
+    const stamp=(g,x,y,sc)=>{g.save();g.translate(x,y);adinkra(g,B.sym,sz*sc,'#000',lw+5);adinkra(g,B.sym,sz*sc,ink,lw);g.restore()};
     if(B.anim){const age=t-B.anim.born,p=Math.min(1,age/320),jx=Math.min(n-1,Math.floor(B.anim.x/sw)),sy=by+rh/2+dys[jx];
-      if(p<1){ctx.globalAlpha=p;ctx.save();ctx.translate(B.anim.x,sy);const sc=1+(1-p)*.7;adinkra(ctx,B.sym,sz*sc,ink,Math.max(2.5,rh*.035));ctx.restore();ctx.globalAlpha=1}
-      else{const g=B.c.getContext('2d'),rg=g.createRadialGradient(B.anim.x,rh/2,0,B.anim.x,rh/2,sz*1.5);rg.addColorStop(0,'rgba(26,20,16,.18)');rg.addColorStop(1,'rgba(26,20,16,0)');g.fillStyle=rg;g.fillRect(B.anim.x-sz*1.5,0,sz*3,rh);
-        g.save();g.translate(B.anim.x,rh/2);adinkra(g,B.sym,sz,ink,Math.max(2.5,rh*.035));g.restore();
+      if(p<1){ctx.globalAlpha=p;stamp(ctx,B.anim.x,sy,1+(1-p)*.7);ctx.globalAlpha=1}
+      else{const g=B.c.getContext('2d'),rg=g.createRadialGradient(B.anim.x,rh/2,0,B.anim.x,rh/2,sz*1.5);rg.addColorStop(0,hexa(ink,.22));rg.addColorStop(1,hexa(ink,0));g.fillStyle=rg;g.fillRect(B.anim.x-sz*1.5,0,sz*3,rh);
+        stamp(g,B.anim.x,rh/2,1);
         KT.imp.push({born:t,s:.4});if(B.next===0)KT.cap={sym:B.sym,born:t};B.next++;B.anim=null;B.nextAt=t+rr(500,900)/Math.sqrt(em)}}
     // caption with the symbol's name and meaning
     if(KT.cap){const s=ADK[KT.cap.sym],age=t-KT.cap.born,fade=Math.min(1,age/600)*Math.min(1,Math.max(0,(by-H*.08)/(H*.15)));
@@ -633,7 +633,7 @@ function tick(){
   if(S.gallery&&now-lastGal>15*60000){lastGal=now;setTheme(ORDER[(ORDER.indexOf(S.theme)+1)%ORDER.length])}
 }
 setInterval(tick,5000);
-setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v15 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
+setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v16 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
 
 function resize(){
   DPR=1;W=Math.round(innerWidth*DPR);H=Math.round(innerHeight*DPR);
