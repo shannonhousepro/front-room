@@ -346,9 +346,11 @@ function decoInit(){
     for(let k=0;k<tiers;k++){const th=k===0?bh:bh*rr(.12,.22);if(k>0){ty-=th;const inset=tw*rr(.12,.2);tx+=inset;tw-=inset*2}
       g.fillStyle=P.bld;g.fillRect(tx,ty,tw,k===0?bh:th);g.fillStyle=P.gold;g.globalAlpha=.7;g.fillRect(tx,ty,tw,2);g.globalAlpha=1;
       const ww=Math.max(3,tw*.09),wh=Math.max(4,ww*1.5),gx=ww*.9,gy=wh*1.1;
-      for(let wy=ty+gy;wy<(k===0?H:ty+th)-wh;wy+=wh+gy)for(let wx=tx+gx;wx<tx+tw-ww;wx+=ww+gx)if(DC.wins.length<320)DC.wins.push({x:wx,y:wy,w:ww,h:wh,on:R()<.35})}
+      for(let wy=ty+gy;wy<(k===0?H:ty+th)-wh;wy+=wh+gy)for(let wx=tx+gx;wx<tx+tw-ww;wx+=ww+gx)DC.wins.push({x:wx,y:wy,w:ww,h:wh,on:R()<.35})}
     if(R()<.35){g.fillStyle=P.bld;g.beginPath();g.moveTo(tx+tw/2-tw*.08,ty);g.lineTo(tx+tw/2,ty-bh*.25);g.lineTo(tx+tw/2+tw*.08,ty);g.fill()}
     x+=bw*rr(.92,1.05)}
+  // keep the light count light for the iPad, but spread evenly across the whole skyline
+  const CAP=480;if(DC.wins.length>CAP){const step=DC.wins.length/CAP,keep=[];for(let i=0;i<CAP;i++)keep.push(DC.wins[Math.floor(i*step+R()*step)]);DC.wins=keep}
   const f=m*.025;g.strokeStyle=P.gold;g.lineWidth=2;g.strokeRect(f,f,W-2*f,H-2*f);g.lineWidth=1;g.strokeRect(f*1.6,f*1.6,W-3.2*f,H-3.2*f);
   [[f,f,1,1],[W-f,f,-1,1],[f,H-f,1,-1],[W-f,H-f,-1,-1]].forEach(c=>{g.beginPath();for(let s=1;s<=3;s++){g.moveTo(c[0],c[1]+c[3]*f*s*1.2);g.lineTo(c[0]+c[2]*f*s*1.2,c[1]+c[3]*f*s*1.2);g.lineTo(c[0]+c[2]*f*s*1.2,c[1])}g.stroke()});
 }
@@ -569,7 +571,7 @@ function tick(){
   if(S.gallery&&now-lastGal>15*60000){lastGal=now;setTheme(ORDER[(ORDER.indexOf(S.theme)+1)%ORDER.length])}
 }
 setInterval(tick,5000);
-setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v12 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
+setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v13 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
 
 function resize(){
   DPR=1;W=Math.round(innerWidth*DPR);H=Math.round(innerHeight*DPR);
