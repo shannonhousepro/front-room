@@ -53,7 +53,7 @@ x.onload=function(){
       var w=f.contentWindow,errs=[];
       setTimeout(function(){
         try{errs=(w.__errs||[]).slice()}catch(e){}
-        var d='';try{var c=w.document.getElementById('c');d='canvas '+c.width+'x'+c.height;var g2=c.getContext('2d'),lit=0;for(var i=1;i<=3;i++)for(var j=1;j<=3;j++){var q=g2.getImageData(c.width*i/4|0,c.height*j/4|0,1,1).data;if(q[0]+q[1]+q[2]>120)lit++}d+=', art drawn at '+lit+' of 9 sample spots'}catch(e){d='could not inspect: '+e.message}
+        var d='';try{var c=w.document.getElementById('c');d='canvas '+c.width+'x'+c.height+'. Look at the small preview below: do you see the quilt?'}catch(e){d='could not inspect: '+e.message}
         line('run','10. App inside this page: '+d+(errs.length?' | errors: '+errs.join('; '):''),errs.length?'bad':'ok');
       },3000);
     };
