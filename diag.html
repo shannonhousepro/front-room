@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Front Room check</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+body{margin:0;background:#120d0a;color:#f3eadb;font:18px/1.4 -apple-system,system-ui,sans-serif;padding:20px}
+h1{font-size:26px;margin:0 0 12px}
+#out div{padding:6px 0;border-bottom:1px solid #3a2e26}
+.ok{color:#8fd18f}.bad{color:#ff8a6a}
+#tapme{display:block;width:100%;margin:14px 0;padding:22px;font-size:20px;font-weight:700;background:#f3eadb;color:#120d0a;border:0;border-radius:14px}
+canvas{border:1px solid #555}
+</style>
+</head>
+<body>
+<h1>Front Room check (v5)</h1>
+<button id="tapme" type="button">Tap this button 3 times</button>
+<canvas id="cv" width="200" height="60"></canvas>
+<div id="out"></div>
+<script>
+var out=document.getElementById('out');
+function line(id,txt,cls){var d=document.getElementById(id);if(!d){d=document.createElement('div');d.id=id;out.appendChild(d)}d.textContent=txt;d.className=cls||''}
+window.onerror=function(m,src,l,c){line('err'+Math.random(),'Error: '+m+' (line '+l+':'+c+')','bad')};
+line('a','1. Basic script runs: yes','ok');
+line('ua','Browser: '+navigator.userAgent.replace(/^Mozilla\/5.0 /,''));
+line('mode','Opened from Home Screen: '+(window.navigator.standalone?'yes':'no'));
+line('size','Screen: '+innerWidth+' x '+innerHeight+', pixel ratio '+(window.devicePixelRatio||1));
+var raf=0,tmr=0;
+function r(){raf++;requestAnimationFrame(r)}requestAnimationFrame(r);
+setInterval(function(){tmr++},100);
+setInterval(function(){line('raf','2. Animation frames per second: '+raf+(raf>0?'':' (none!)'),raf>0?'ok':'bad');line('tmr','3. Timer ticks per second: '+tmr,tmr>0?'ok':'bad');raf=0;tmr=0},1000);
+try{var g=document.getElementById('cv').getContext('2d');g.fillStyle='#d2603a';g.fillRect(0,0,200,60);g.setLineDash([6,5]);g.strokeStyle='#fff';g.strokeRect(8,8,184,44);line('cv','4. Canvas drawing: should show an orange box with a dashed line','ok')}catch(e){line('cv','4. Canvas drawing failed: '+e.message,'bad')}
+var taps=[];var b=document.getElementById('tapme');
+['touchstart','touchend','click','pointerup'].forEach(function(ev){b.addEventListener(ev,function(){taps.push(ev);if(taps.length>12)taps.shift();line('tap','5. Button events received: '+taps.join(', '),'ok')})});
+line('tap','5. Button events received: none yet');
+try{localStorage.setItem('frtest','1');line('ls','6. Saved settings storage: works','ok')}catch(e){line('ls','6. Saved settings storage blocked: '+e.message,'bad')}
+line('mic','7. Microphone support: '+(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia?'present':'missing'),navigator.mediaDevices&&navigator.mediaDevices.getUserMedia?'ok':'bad');
+var x=new XMLHttpRequest();x.open('GET','index.html?nocache='+Date.now());
+x.onload=function(){
+  var html=x.responseText,all=html.split('<script>').slice(1).map(function(s){return s.split('<'+'/script>')[0]}),big='';all.forEach(function(s){if(s.length>big.length)big=s});var m=big?[0,big]:null;
+  if(!m){line('app','8. App code: could not find it','bad');return}
+  line('ver','8. App version on server: '+((html.match(/textContent='(v\d+)/)||[])[1]||'?'));
+  try{new Function(m[1]);line('app','9. App code compiles in this browser: yes','ok')}
+  catch(e){line('app','9. App code does NOT compile: '+e.message,'bad');return}
+  // run the app's drawing code against a hidden canvas to catch runtime errors
+  try{
+    var probe=html.indexOf('function makePatch');
+    line('run','10. Running app setup test...');
+    var f=document.createElement('iframe');f.style.cssText='width:400px;height:300px;border:1px solid #555;margin-top:10px';
+    f.src='index.html?nocache='+Date.now();document.body.appendChild(f);
+    f.onload=function(){
+      var w=f.contentWindow,errs=[];
+      setTimeout(function(){
+        try{errs=(w.__errs||[]).slice()}catch(e){}
+        var d='';try{var c=w.document.getElementById('c');d='canvas '+c.width+'x'+c.height;var g2=c.getContext('2d'),lit=0;for(var i=1;i<=3;i++)for(var j=1;j<=3;j++){var q=g2.getImageData(c.width*i/4|0,c.height*j/4|0,1,1).data;if(q[0]+q[1]+q[2]>120)lit++}d+=', art drawn at '+lit+' of 9 sample spots'}catch(e){d='could not inspect: '+e.message}
+        line('run','10. App inside this page: '+d+(errs.length?' | errors: '+errs.join('; '):''),errs.length?'bad':'ok');
+      },3000);
+    };
+  }catch(e){line('run','10. Setup test failed: '+e.message,'bad')}
+};
+x.onerror=function(){line('app','8. Could not load the app code','bad')};x.send();
+</script>
+</body>
+</html>

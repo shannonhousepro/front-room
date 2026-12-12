@@ -10,6 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Front Room">
 <meta name="theme-color" content="#120d0a">
+<script>window.__errs=[];window.onerror=function(m,s,l,c){window.__errs.push(m+" (line "+l+":"+c+")")};</script>
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
@@ -350,5 +351,6 @@ setTimeout(()=>{$('hint').style.opacity=0},6000);
 frame();
 }
 </script>
+<script>setTimeout(function(){if(window.__errs.length){var h=document.getElementById("hint");h.style.opacity=1;h.style.whiteSpace="normal";h.style.color="#ff8a6a";h.textContent="Error: "+window.__errs.join(" | ")}},1500);</script>
 </body>
 </html>
