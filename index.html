@@ -92,7 +92,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 </aside>
 
 <script>
-{
+(function(){'use strict';
 const cv=document.getElementById('c'),ctx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const R=Math.random,rr=(a,b)=>a+R()*(b-a),ri=n=>Math.floor(R()*n),pick=a=>a[ri(a.length)];
 let W=0,H=0,DPR=1,dimOn=false;
@@ -328,7 +328,7 @@ function tick(){
   if(S.gallery&&now-lastGal>15*60000){lastGal=now;setTheme(S.theme==='quilt'?'jazz':'quilt')}
 }
 setInterval(tick,5000);
-setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v4 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
+setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v6 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
 
 function resize(){
   DPR=1;W=Math.round(innerWidth*DPR);H=Math.round(innerHeight*DPR);
@@ -349,7 +349,7 @@ try{history.replaceState(null,'',location.pathname)}catch(e){}
 if(S.beh==='listen'&&!OPEN)$('start').classList.add('on');
 setTimeout(()=>{$('hint').style.opacity=0},6000);
 frame();
-}
+})();
 </script>
 <script>setTimeout(function(){if(window.__errs.length){var h=document.getElementById("hint");h.style.opacity=1;h.style.whiteSpace="normal";h.style.color="#ff8a6a";h.textContent="Error: "+window.__errs.join(" | ")}},1500);</script>
 </body>
