@@ -470,7 +470,7 @@ function drawKente(t,lv){
   }else if(t-KT.st>650)KT.state='weave';
   const a=KT.state==='adv'?Math.min(1,(t-KT.st)/650):1,ea=a<.5?2*a*a:1-Math.pow(-2*a+2,2)/2;
   // the most recent finished row sits just above the weaving line
-  const nr=KT.rows.length,LB=Math.round(H*.45),lastBottom=KT.state==='adv'?LB+rh-rh*ea:LB;
+  const nr=KT.rows.length,LB=Math.round(H*.6),lastBottom=KT.state==='adv'?LB+rh-rh*ea:LB;
   while(KT.rows.length&&lastBottom-rh*KT.rows.length+rh<-rh*.3){const c=KT.rows.shift();if(KT.band&&c===KT.band.c){KT.band=null;KT.cap=null;KT.nextBand=t+rr(16000,26000)/em}KT.pool.push(c)}
   const rowsN=KT.rows.length,dys=[];for(let j=0;j<n;j++)dys.push(stripDY(j,t));
   const pr=KT.q/PP,wovenH=rh*Math.floor(KT.q)/PP,passH=rh/PP,pass=Math.floor(KT.q),frac=KT.q-pass,dir=pass%2===0;
@@ -634,7 +634,7 @@ function tick(){
   if(S.gallery&&now-lastGal>15*60000){lastGal=now;setTheme(ORDER[(ORDER.indexOf(S.theme)+1)%ORDER.length])}
 }
 setInterval(tick,5000);
-setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v18 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
+setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v19 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
 
 function resize(){
   DPR=1;W=Math.round(innerWidth*DPR);H=Math.round(innerHeight*DPR);
