@@ -423,9 +423,10 @@ function kenteInit(){
   const need=Math.ceil(H/KT.rh)+2;
   for(let i=0;i<need;i++)KT.rows.push(kenteRow(mkCanvas(W,KT.rh,KT.pool.pop())));
   // bare warp threads below the weaving line
-  const P=KEN[per()];KT.warp=mkCanvas(W,KT.rh*2,KT.warp);const g=KT.warp.getContext('2d');g.fillStyle='#120d0a';g.fillRect(0,0,W,KT.rh*2);
-  for(let j=0;j<KT.n;j++){const st=KT.strips[j];let x=j*KT.sw+2,k=0;while(x<(j+1)*KT.sw-2){const seg=st.warp[k%st.warp.length];g.fillStyle=P[seg[0]];g.globalAlpha=.75;for(let xx=x;xx<x+KT.sw*seg[1]&&xx<(j+1)*KT.sw-2;xx+=3)g.fillRect(xx,0,1,KT.rh*2);x+=KT.sw*seg[1];k++}}
+  const P=KEN[per()];KT.warp=mkCanvas(W,H,KT.warp);const g=KT.warp.getContext('2d');g.fillStyle='#120d0a';g.fillRect(0,0,W,H);
+  for(let j=0;j<KT.n;j++){const st=KT.strips[j];let x=j*KT.sw+2,k=0;while(x<(j+1)*KT.sw-2){const seg=st.warp[k%st.warp.length];g.fillStyle=P[seg[0]];g.globalAlpha=.92;for(let xx=x;xx<x+KT.sw*seg[1]&&xx<(j+1)*KT.sw-2;xx+=3)g.fillRect(xx,0,1,H);x+=KT.sw*seg[1];k++}}
   g.globalAlpha=1;
+  const sh=g.createLinearGradient(0,0,0,H);sh.addColorStop(0,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(0,0,0,.3)');g.fillStyle=sh;g.fillRect(0,0,W,H);
   KT.wv=kenteRow(mkCanvas(W,KT.rh,KT.pool.pop()));KT.isBand=false;KT.q=0;KT.state='weave';KT.adv=0;KT.imp=[];
   KT.band=null;KT.cap=null;KT.nextBand=performance.now()+8000;
 }
@@ -469,7 +470,7 @@ function drawKente(t,lv){
   }else if(t-KT.st>650)KT.state='weave';
   const a=KT.state==='adv'?Math.min(1,(t-KT.st)/650):1,ea=a<.5?2*a*a:1-Math.pow(-2*a+2,2)/2;
   // the most recent finished row sits just above the weaving line
-  const nr=KT.rows.length,LB=H-rh*.7,lastBottom=KT.state==='adv'?LB+rh-rh*ea:LB;
+  const nr=KT.rows.length,LB=Math.round(H*.6),lastBottom=KT.state==='adv'?LB+rh-rh*ea:LB;
   while(KT.rows.length&&lastBottom-rh*KT.rows.length+rh<-rh*.3){const c=KT.rows.shift();if(KT.band&&c===KT.band.c){KT.band=null;KT.cap=null;KT.nextBand=t+rr(16000,26000)/em}KT.pool.push(c)}
   const rowsN=KT.rows.length,dys=[];for(let j=0;j<n;j++)dys.push(stripDY(j,t));
   const pr=KT.q/PP,wovenH=rh*Math.floor(KT.q)/PP,passH=rh/PP,pass=Math.floor(KT.q),frac=KT.q-pass,dir=pass%2===0;
@@ -633,7 +634,7 @@ function tick(){
   if(S.gallery&&now-lastGal>15*60000){lastGal=now;setTheme(ORDER[(ORDER.indexOf(S.theme)+1)%ORDER.length])}
 }
 setInterval(tick,5000);
-setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v16 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
+setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v17 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
 
 function resize(){
   DPR=1;W=Math.round(innerWidth*DPR);H=Math.round(innerHeight*DPR);
