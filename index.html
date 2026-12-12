@@ -123,8 +123,10 @@ const JP={
   dusk:{bg:'#3b1f2b',c:['#f4a259','#bc4b51','#8cb369','#f4e285','#5b8e7d']},
   night:{bg:'#0b0f1e',c:['#3d5a80','#98c1d9','#e0fbfc','#ee6c4d','#c9a227']}};
 
-const D={ms:0,frames:0,tap:'none',err:''};function dbg(m){D.err=m;try{toast('Error: '+m)}catch(_){}}
-window.addEventListener('error',e=>dbg(e.message));
+const D={ms:0,frames:0,tap:'none',err:'',errs:[]};window.__D=D;
+function where(e){try{return ((e&&e.stack)||'').split('\n').slice(0,2).map(l=>l.replace(/https?:\/\/[^ ]*\//,'').trim()).join(' < ')}catch(_){return ''}}
+function dbg(m,e){const t=m+(e?' ['+where(e)+']':'');if(D.errs.indexOf(t)<0){D.errs.push(t);if(D.errs.length>5)D.errs.shift()}D.err=D.errs.join(' | ');try{toast('Error: '+D.err)}catch(_){}}
+window.addEventListener('error',e=>dbg(e.message+' line '+e.lineno+':'+e.colno));
 /* ---------- Living Quilt ---------- */
 const Q={cells:[],cols:0,rows:6,next:0,lastOn:0};
 function poly(g,pts,col){g.fillStyle=col;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.fill()}
@@ -132,7 +134,7 @@ function rect(g,x0,y0,x1,y1,col,j){const J=()=>rr(-j,j);poly(g,[[x0+J(),y0+J()],
 function makePatch(w,h,pal,c){
   const cw0=Math.max(4,Math.round(w)),ch0=Math.max(4,Math.round(h));
   if(!c||c.width!==cw0||c.height!==ch0){c=document.createElement('canvas');c.width=cw0;c.height=ch0}
-  const g=c.getContext('2d');g.setLineDash([]);g.clearRect(0,0,cw0,ch0),m=Math.min(w,h),j=m*.025;
+  const g=c.getContext('2d');g.setLineDash([]);g.clearRect(0,0,cw0,ch0);const m=Math.min(w,h),j=m*.025;
   let last='';const col=()=>{let k;do{k=pick(pal)}while(k===last);last=k;return k};
   g.fillStyle=col();g.fillRect(0,0,w,h);
   const t=ri(5);
@@ -174,6 +176,7 @@ function drawQuilt(t,lv){
   ctx.fillStyle='#17110d';ctx.fillRect(0,0,W,H);
   const cw=W/Q.cols,ch=H/Q.rows,gap=2.5*DPR,L=S.beh==='listen';
   Q.cells.forEach((k,i)=>{
+    if(!k.c)return;
     const w=k.sw*cw,h=k.sh*ch,dw=w-gap,dh=h-gap;let rot,sc;
     if(L){const b=(k.x+k.sw/2)/Q.cols,e=b<.33?lv.lo:b<.66?lv.mid:lv.hi;rot=Math.sin(t*.004+i*1.7)*e*.05;sc=1+e*.045}
     else{rot=Math.sin(t*.0004+i*1.3)*.004;sc=1+Math.sin(t*.0006+i)*.004}
@@ -181,7 +184,7 @@ function drawQuilt(t,lv){
     ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(-dw/2+2*DPR,-dh/2+3*DPR,dw,dh);
     if(k.old){
       const p=Math.min(1,(t-k.t0)/1800),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2,d=k.dir;
-      ctx.drawImage(k.old,-dw/2,-dh/2,dw,dh);
+      if(k.old.width)ctx.drawImage(k.old,-dw/2,-dh/2,dw,dh);
       ctx.save();ctx.beginPath();
       if(d===0)ctx.rect(-dw/2,-dh/2,dw*e,dh);else if(d===1)ctx.rect(dw/2-dw*e,-dh/2,dw*e,dh);else if(d===2)ctx.rect(-dw/2,-dh/2,dw,dh*e);else ctx.rect(-dw/2,dh/2-dh*e,dw,dh*e);
       ctx.clip();ctx.drawImage(k.c,-dw/2,-dh/2,dw,dh);ctx.restore();
@@ -237,7 +240,7 @@ function drawShape(s,t,lv){
 }
 function drawJazz(t,lv){
   const P=JP[per()],L=S.beh==='listen',beat=60000/bpm();
-  ctx.fillStyle=P.bg;ctx.fillRect(0,0,W,H);ctx.drawImage(J.grain,0,0);
+  ctx.fillStyle=P.bg;ctx.fillRect(0,0,W,H);if(J.grain&&J.grain.width)ctx.drawImage(J.grain,0,0);
   if(!J.t0)J.t0=t;const n=Math.floor((t-J.t0)/beat);
   if(n!==J.n){J.n=n;if(!L&&R()<.45)spawn(t)}
   if(L&&lv.onset&&t-J.lastOn>250){spawn(t,1+lv.lo*.6);J.lastOn=t}
@@ -328,21 +331,23 @@ function tick(){
   if(S.gallery&&now-lastGal>15*60000){lastGal=now;setTheme(S.theme==='quilt'?'jazz':'quilt')}
 }
 setInterval(tick,5000);
-setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v6 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
+setInterval(()=>{if(!panel.classList.contains('on'))return;$('diag').textContent='v7 \u00b7 '+(D.frames)+' frames \u00b7 '+D.ms.toFixed(0)+' ms/frame \u00b7 last tap: '+D.tap+(D.err?' \u00b7 error: '+D.err:'');D.frames=0},1000);
 
 function resize(){
   DPR=1;W=Math.round(innerWidth*DPR);H=Math.round(innerHeight*DPR);
-  cv.width=W;cv.height=H;quiltLayout();jazzInit();
+  cv.width=W;cv.height=H;
+  try{quiltLayout()}catch(e){dbg('quilt setup: '+e.message,e)}
+  try{jazzInit()}catch(e){dbg('jazz setup: '+e.message,e)}
 }
 let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(resize,250)});
 function frame(){
   const t=performance.now();
-  try{const lv=readLevels();if(S.theme==='quilt')drawQuilt(t,lv);else drawJazz(t,lv)}catch(e){dbg('draw: '+e.message)}
+  try{const lv=readLevels();if(S.theme==='quilt')drawQuilt(t,lv);else drawJazz(t,lv)}catch(e){dbg('draw: '+e.message,e)}
   const d=performance.now()-t;D.ms=D.ms*.9+d*.1;D.frames++;
   setTimeout(frame,Math.max(5,(dimOn?66:42)-d));
 }
-try{resize()}catch(e){dbg('resize: '+e.message)}
-try{ui()}catch(e){dbg('ui: '+e.message)}
+try{resize()}catch(e){dbg('resize: '+e.message,e)}
+try{ui()}catch(e){dbg('ui: '+e.message,e)}
 tick();
 if(OPEN){panel.classList.add('on');$('hint').style.opacity=0}
 try{history.replaceState(null,'',location.pathname)}catch(e){}

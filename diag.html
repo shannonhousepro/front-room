@@ -14,7 +14,7 @@ canvas{border:1px solid #555}
 </style>
 </head>
 <body>
-<h1>Front Room check (v5)</h1>
+<h1>Front Room check (v7)</h1>
 <button id="tapme" type="button">Tap this button 3 times</button>
 <canvas id="cv" width="200" height="60"></canvas>
 <div id="out"></div>
@@ -52,7 +52,7 @@ x.onload=function(){
     f.onload=function(){
       var w=f.contentWindow,errs=[];
       setTimeout(function(){
-        try{errs=(w.__errs||[]).slice()}catch(e){}
+        try{errs=(w.__errs||[]).slice().concat(w.__D&&w.__D.errs||[])}catch(e){}
         var d='';try{var c=w.document.getElementById('c');d='canvas '+c.width+'x'+c.height+'. Look at the small preview below: do you see the quilt?'}catch(e){d='could not inspect: '+e.message}
         line('run','10. App inside this page: '+d+(errs.length?' | errors: '+errs.join('; '):''),errs.length?'bad':'ok');
       },3000);
